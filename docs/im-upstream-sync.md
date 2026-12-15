@@ -1,6 +1,22 @@
-# IM upstream synchronization: local PitWall build 2.10.0
+# IM upstream synchronization: dsh-connect 2.11.0
 
 ## Pinned integration
+
+- Original upstream: https://github.com/xmanrui/dsh-im
+- Integrated commit: `608e46cfd8706754b518f9452ab912c60b88abae` (upstream main, `v5.14.1-18-g608e46cf`, 2026-12-15).
+- Previous integrated baseline: v5.10.0, `c826bfa415d79669d8ebba206cf4a1eac554d8e2` (dsh-connect 2.10.x).
+- Since 2.11.0 the upstream history is a real Git parent: the 2.11.0 merge commit has upstream main as its second parent and used `c826bfa` as the effective merge base, because every earlier sync copied content instead of merging. The next sync can be an ordinary `git merge upstream/main`.
+- Upstream entrypoint changes go into `plugin-src/host/upstream-im.mjs` and `plugin-src/client/upstream-im.js`; the connection-center wrappers `index.mjs` / `index.js` stay fork-owned.
+- `im-upstream-exceptions.json` records 55 reviewed differences; `im-upstream-audit.json` records 809 equal paths, 55 reviewed differences and 81 fork-only paths, with no missing upstream paths.
+
+### 2.11.0 decisions
+
+- QQ: `@tencent-connect/qqbot-nodejs` follows upstream to 1.1.0 and QQ voice ships (`silk-wasm`, `mpg123-decoder` optional; the package carries `src/channels/qq/voice-worker.mjs`, resolved through `@tokensapi/dsh-connect`). The UNLICENSED `@tencent-connect/qqbot-connector` (QR binding) stays excluded.
+- Client inject list follows upstream (rows that exist on DSH 0.2.1-rc.2 and 0.2.3-alpha.4); the fork keeps its `dsh` range and the desktop profile.
+- Telegram: synced questions (upstream #701) pass `beforeDispatch` inside the fork button options. A refused interaction card falls back to plain text as upstream does; the fork keyboard is attached only to questions without a card (multi-select). The reconnect gate lets the bounded keyboard-retiring edit through after stop.
+- Upstream removed the session-title prefix in favour of a Session projection (channel icon from the session source); the fork follows.
+
+## Earlier pinned integration (2.10.x)
 
 - Original upstream: https://github.com/xmanrui/dsh-im
 - Latest stable release checked through the public GitHub release API: v5.10.0 (published 2026-11-03).

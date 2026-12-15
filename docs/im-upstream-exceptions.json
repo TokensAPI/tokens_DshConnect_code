@@ -1,65 +1,73 @@
 {
-  "upstream": "c826bfa415d79669d8ebba206cf4a1eac554d8e2",
+  "upstream": "608e46cfd8706754b518f9452ab912c60b88abae",
   "files": {
     "plugin-src/client/build.mjs": {
       "reason": "Fork package identity and build externals, including personal authorization.",
-      "sha256": "79d39eddbb48b56ce8752017beeb449fdc9f54f964900d98e6b6d314caa65538"
+      "sha256": "8ccd86b1e5395f88d0dad876fe838f69da4302a2ec23bb77a0630a70a77c4e67"
     },
     "plugin-src/client/channels/feishu/api.js": {
       "reason": "Shared Feishu application service and reusable application provisioning.",
-      "sha256": "d1b0eab0fa67d805b0d1b02add6fba24011c97225e186a81425797c6feca219b"
+      "sha256": "4c327f42f62192f6a5d092ee1d3891a93aa65f345158c3a15dfc17378aa891b1"
     },
     "plugin-src/client/channels/feishu/index.js": {
       "reason": "Shared Feishu application service and reusable application provisioning.",
-      "sha256": "95a82d861406b168d3604da054c93fd9b3d0525251683917d606c14713edeb93"
+      "sha256": "62846379205591d3245fc3bc8659e7f7817bb0516b6a04020305cfb85c17f13d"
     },
     "plugin-src/client/channels/qq/index.js": {
       "reason": "Retain manual QQ credentials; the QR SDK is UNLICENSED and remains excluded.",
       "sha256": "61c6905e97f3567da4e988bbc2338efe79041c8959bb7f8b4f7fe32b11a793c7"
     },
+    "plugin-src/client/channels/shared/token-api.js": {
+      "reason": "Normalize thinking traces as an explicit opt-in, including older Telegram status responses without the field.",
+      "sha256": "e5805a32b9ddf1e5119a33aed7822f3652b3cb54c387c716094fa1c55e4dceeb"
+    },
+    "plugin-src/client/channels/telegram/thinking-traces.js": {
+      "reason": "Default the Telegram thinking-trace settings switch to off unless the saved value is explicitly true.",
+      "sha256": "3e5b65367ec835dab0d86e970c94a4f8c5cc9cf78dd919dd75566ffdf7ed5cf0"
+    },
     "plugin-src/client/i18n-ru.js": {
       "reason": "Preserve Russian translation for the dynamic unauthorized reason when the fork merges English fallbacks.",
-      "sha256": "0929a157bfa91d93117194d976feb123d7db551979765780ba11a61a9a95fba5"
+      "sha256": "40ee40eee89fb837eb17bd40728d5c10e4833687b09f8bfcf1df41dc749605e3"
     },
     "plugin-src/client/i18n.js": {
       "reason": "Preserve connection-center and personal-authorization translations, dynamic template localization, and explicit English fallbacks for fork-only Russian keys.",
-      "sha256": "eb60af1bf982baf803d3f8454896df3b6a7d7193ded4de2051908ea827555545"
+      "sha256": "3350e8dc0d5cdb2539f25699e56638934441ba4d87075896b26dd7b4a0e495a5"
     },
     "plugin-src/client/index.js": {
       "reason": "Connection center, personal authorization translations and existing visual treatment.",
-      "sha256": "4cb5af939ebe721979512bacaf3a2cd5f57502ab1ce241457a969ec12ba5329a"
+      "sha256": "342ad456ac119ed747bd157d3a75105facd5cc5cd3181386ea11b30b5f1ab4e7"
     },
     "plugin-src/client/session-channel-logos.js": {
       "reason": "Preserve upstream logos and lifecycle; suppress inherited text shadows only on visually replaced channel titles.",
-      "sha256": "ade2eca478db422202f00f1b82014e41882d022765e200be4b3fae32475da44c"
+      "sha256": "2170b2945d32ef58a8d442aa0eea1c019796369fd448f0457e6e7dc2f747c6f0"
     },
     "plugin-src/client/styles.js": {
       "reason": "Connection center, personal authorization translations and existing visual treatment.",
-      "sha256": "b2d98df51834be8238cbffd87aa2ce144343780e4ca54cdb5db84af01d6a6b30"
+      "sha256": "1e0e56c952c3bee8d26f0148c53aafcbbe5c0042d06812b829c26a3506d6b12e"
     },
     "plugin-src/client/update-panel.js": {
       "reason": "Manual updates target @tokensapi/dsh-connect on the private registry; retain profile/version safety and latest fallback notice.",
-      "sha256": "004abddc71fe4a8c1a211404417e4c5b1ac3a1a86906c30598367679da7c2495"
+      "sha256": "8f2992259ee4bf472ced9d7f34888fab725c93634974808f5a7abc8231c446f0"
     },
     "plugin-src/client/upstream-im.js": {
       "reason": "Embed upstream settings and panel service inside the connection-center wrapper through explicit Panel, dependency and registration hooks while retaining locale lifecycle.",
-      "sha256": "4c5a123bdc0b2164a28699c98aff0ff7c25401c390098e5c57204a0ad6b249c4"
+      "sha256": "ac29b2cf1db3e23fcdfe354b96afac5a72d93b3c64944fd89613dae5e353fc9b"
     },
     "plugin-src/host/build.mjs": {
       "reason": "Fork package identity and build externals, including personal authorization.",
-      "sha256": "74130e659742f3f6cbbc6f1d85453d3ceee763faa0c170463cf1c7440767ef92"
+      "sha256": "c565d2c54d91d06c1175b3fbfc012fe4317808ded02ad48c3305d686a1e8c0a4"
     },
     "plugin-src/host/channels/feishu/production.mjs": {
       "reason": "Shared Feishu application service and reusable application provisioning.",
-      "sha256": "f10d4d115f166a48677a96f6d79308dbd5056e916d36cc9b8e9e150aa3645e6d"
+      "sha256": "378cec4b55502d2482dd636b8ca450d4e82d3dc4c439158f1b57e76dd65db840"
     },
     "plugin-src/host/channels/feishu/rpc.mjs": {
       "reason": "Shared Feishu application service and reusable application provisioning.",
-      "sha256": "32ba80a5ac474801f339b85f5cfbdbbcfd19bd2081618377db521e03708677d8"
+      "sha256": "d5d55323c8c9b3a7d76f522f9317ac22b6d059e6c2acc839a306dd8115e2ccc1"
     },
     "plugin-src/host/harness-peer.mjs": {
       "reason": "Share the upstream Host peer while retaining older Host connection.operator and context service lookup compatibility.",
-      "sha256": "a2e8643e0e7477384ae314a5f9249a75548e03c8fdeacb55994918e6cf412d23"
+      "sha256": "5bc0b8826588ba090cfe91c8ffc4297d2b1892475e226f4a1233b3ac0b87818d"
     },
     "plugin-src/host/index.mjs": {
       "reason": "Fork host composes upstream activation with the shared application service and personal connectors.",
@@ -67,11 +75,11 @@
     },
     "plugin-src/host/modern-harness-api.mjs": {
       "reason": "Preserve fork Host bus contract declarations, packed-history compatibility and revision-aware live assistant streaming; reuse the upstream shared caller peer.",
-      "sha256": "1c78eeae189c4ec3e6c8f9de09083e64c14ca76301a7032857744804c7df3a94"
+      "sha256": "623e868b03ceca233f70385b92b62ae27c13ead384056b1ef96811fea57ec503"
     },
     "plugin-src/host/update-runtime.mjs": {
       "reason": "Query private release metadata through the existing authenticated host package-manager executor; retain bounded cancellation, profile and registry checks.",
-      "sha256": "57d09876afa71fafc57cbd63cf015c410b3d593554ca8c8e90e70dd7b7a1bafc"
+      "sha256": "043e6263ae8576e95dcedc3fc776c76baf1b2201ee02ec7bc9c07869b183d644"
     },
     "plugin-src/host/update-service.mjs": {
       "reason": "Validate private release metadata both at check and install revalidation; preserve fork recovery journal and use bounded Windows sharing-error retries for atomic state reads/writes.",
@@ -79,47 +87,59 @@
     },
     "plugin-src/host/upstream-im.mjs": {
       "reason": "One additionalChannels extension point; upstream activation otherwise unchanged.",
-      "sha256": "26941099322d577ad02471a2e7ff3ca188415c8684b13fec3ad301b09d933123"
+      "sha256": "7ab46027e3a8c49e05c68ae343f9534991d969a5f4474a59e16dd6943889dc35"
     },
     "src/channels/feishu/multi-bot-controller.mjs": {
       "reason": "Shared Feishu application service and reusable application provisioning.",
-      "sha256": "0020b28dda14086b574bfdbd00cf9c3f267cb188ffe4560b6fc8129361871de8"
+      "sha256": "c2e55f4de982a1da73c5679f6a03d7075d7aae9b40d8ad485a8a42a47803ee43"
     },
     "src/channels/qq/qr-auth.mjs": {
       "reason": "Retain manual QQ credentials; the QR SDK is UNLICENSED and remains excluded.",
       "sha256": "c4460f9d3fd1de7a8987fb8c898897dcf228e4eaecd305481d5ce52b685247ae"
     },
+    "src/channels/qq/voice.mjs": {
+      "reason": "Resolve the QQ voice encoder worker through the fork package name @tokensapi/dsh-connect; the package ships that one worker source file.",
+      "sha256": "dee5eca3503f10bdf1b3bd22bcc4b973c3a3cf402450ed18bdbc0fd32eb3229e"
+    },
     "src/channels/shared/deferred-delivery.mjs": {
       "reason": "Recognize both legacy and current live assistant chunk event names consistently with the fork Harness client.",
-      "sha256": "3080d665ca5ce4df1032a82ef58842262f5336571373b10c51629a2adffe4746"
+      "sha256": "2d537533497c0331c7520d92abf0b1a75bbae2e75af2cc07ca2eeb7021414e48"
     },
     "src/channels/shared/harness-approval.mjs": {
       "reason": "Preserve Telegram multi-select and approval buttons alongside upstream single-choice cards.",
-      "sha256": "a39e22f7352beac1346afb63c1744226c9e7a37f1103b2b61ffbaf5f49ca81ba"
+      "sha256": "cf9751aca1e3f5ebf6c0a4389d917c403a007e72c910c4313b55305cdab6e135"
     },
     "src/channels/shared/harness-client.mjs": {
       "reason": "Recognize legacy and current tool sub-dispatch and assistant live event names, including final-answer accumulation, for supported Host versions.",
-      "sha256": "5cb52cd30c960252ce39847c504ba6969bc8a78612316d9e2da8dfee7231e900"
+      "sha256": "58f4395103fcd53bddf71caad568568934cc9733dc85c1bbcdb607747b8c32ac"
     },
     "src/channels/shared/text-harness-bridge.mjs": {
-      "reason": "Preserve Telegram multi-select and approval buttons alongside upstream single-choice cards.",
-      "sha256": "f7631d834bbabe8bb906069eeb3f2e587da93e6d13f02c9a5f34e8d5bb0b4b0d"
+      "reason": "Preserve Telegram multi-select and approval buttons alongside upstream single-choice cards. After a refused interaction card the question is sent as plain text; the fork keyboard is attached only when no card was attempted (multi-select). Synced questions pass upstream beforeDispatch in the same options.",
+      "sha256": "bc028cfc72a411b836cf226ce64aa970796d98f4ead326b7508c2359f3f44ab2"
     },
     "src/channels/shared/token-bot-controller.mjs": {
       "reason": "Reuse the Telegram runtime for network recovery through its reconnect hook, preserving in-flight Harness and artifact consumers; credential/config changes still replace the runtime.",
-      "sha256": "25bc259914f6fb6af0e193dd53f8a52c4d32e8b9198e50b78b75062bbcdc89f5"
+      "sha256": "1938d695336b0e8610bdef237f0e168b2fdafd3d2210665630c70e45389aae9b"
+    },
+    "src/channels/telegram/telegram-controller.mjs": {
+      "reason": "Preserve fork Telegram controller behavior and require explicit opt-in for thinking-trace status; missing legacy settings remain off.",
+      "sha256": "de9d0bfb3610d0229673e74ff5e60e547839804e15aefc4722560b9df2b36ff4"
     },
     "src/channels/telegram/telegram-runtime.mjs": {
-      "reason": "Preserve PitWall reconnect ownership and require explicit thinking-trace opt-in when constructing the bridge.",
-      "sha256": "be5b1052f12a161fd324e90f81ebb3c933f967c48547b2845a108aaa326a166e"
+      "reason": "Preserve PitWall reconnect ownership and require explicit thinking-trace opt-in when constructing the bridge. sendText reads upstream beforeDispatch from the fork button options.",
+      "sha256": "06b595865140b3af13d72142d81d33530188e62689ff5e4da50401567f65d3e4"
+    },
+    "test/bin-install.test.mjs": {
+      "reason": "The fork installer removes @tokensapi/dsh-connect, so the uninstall hint names it.",
+      "sha256": "9e69e3900dd142aa22864e7d9f52714e49c4fb2cbf2516447c21441c7d3b493b"
     },
     "test/browser/session-channel-logos.fixture.js": {
       "reason": "Exercise inherited title shadows, live updates and complete typography restoration for the fork logo fix.",
-      "sha256": "f6b57d261fd00db588ca3a1715a2285ef42b694fae076fe2ad252e54a3dd7b3f"
+      "sha256": "bc2eb38a7855fcf8d00e6a85e91cf75b0e15716a30ec0c3a7ec27e9042808b68"
     },
     "test/channels/dingtalk/harness-client.test.mjs": {
       "reason": "Recognize the renamed run_code sub-dispatch event alongside the pre-rename name, so approvals raised inside run_code keep their tool context on dsh 0.1.5 and later.",
-      "sha256": "ab74faafec9e7235a932b713643ecb85b19808c24e6e63f9a6996a62f0d3bb55"
+      "sha256": "bc90bdb3c94c3336f41719b77d33e0526b65492cc993a5773d631c2261937ad2"
     },
     "test/channels/qq/client-ui.test.mjs": {
       "reason": "Retain manual QQ credentials; the QR SDK is UNLICENSED and remains excluded.",
@@ -131,15 +151,19 @@
     },
     "test/channels/shared/startup.test.mjs": {
       "reason": "Test the upstream entrypoint separately; fork integration is covered by fork-host tests.",
-      "sha256": "31d90f8a2d6f5ec73959a9ecaeba99028d46365cf8657114a5c01deff67e4488"
+      "sha256": "aaaaad8b7fd70ee9387904b49b6d289d645de8b057cd11829d08fdbd80d1f028"
     },
     "test/channels/telegram/command-menu-sync.test.mjs": {
       "reason": "Verify reconnection refreshes changed and empty command menus while retaining a single runtime, as required by PitWall report recovery.",
       "sha256": "9283538f2677b2bf024e4878c8630632ca356c31c026275a55e09c3372b0f3fd"
     },
+    "test/channels/telegram/thinking-traces.test.mjs": {
+      "reason": "New Telegram bots default to off; explicit toggle choices continue to round-trip through configuration and status.",
+      "sha256": "5b5599500baf60cdda4e740fcc3aa6228a7f8f48542d0864d2473233cbcf9b8a"
+    },
     "test/client-delivery-settings.test.mjs": {
       "reason": "Test embedded upstream settings separately; retain Feishu shared-app and manual QQ UI expectations.",
-      "sha256": "b5d941b0b8d9da45335be53fb2cad65ba6f8700e090b6c401fcf2392786505ae"
+      "sha256": "4a77c852aff9eeb7385ad037036ca8908d34a8f75fc3ea92317f71711f3ccd13"
     },
     "test/client-i18n-bundle.test.mjs": {
       "reason": "Verify the fork package identity and connection-center labels in the built client across supported locales.",
@@ -148,6 +172,10 @@
     "test/client-i18n-ru.test.mjs": {
       "reason": "Verify upstream Russian translations and the documented English fallback allowlist for fork-only UI keys.",
       "sha256": "2de461f1527416e36c19982b4a98d4af7e785fa6b58c949add60e3f9bd232b58"
+    },
+    "test/client-plugin-page.test.mjs": {
+      "reason": "Fork personal connectors preload their status over their own RPC shape, so the sidebar-call filter tolerates calls without a management method.",
+      "sha256": "014d7b6a055e66a7aea9002f5802e9c1ed336483926e844e436f6fed73e02aa6"
     },
     "test/client-service.test.mjs": {
       "reason": "Exercise the embedded upstream client service independently; fork wrapper behavior has separate tests.",
@@ -163,23 +191,27 @@
     },
     "test/host-language-bundle.test.mjs": {
       "reason": "Exercise the built fork Host with test-only Host peer stubs and disabled personal connectors, without installing duplicate runtime peer packages.",
-      "sha256": "506afca4214e80e7d583cc3f8a4ad1c48cf843efd35cd1e0655fdca8b1465b10"
+      "sha256": "c4238ac3d88110cc4b5635aa99fc6585fbe495868a53d9fa0d4910d31169c49e"
     },
-    "test/host-modern-harness-api.test.mjs": {
-      "reason": "Retain the regression for revision-aware streaming when a replacement agent reuses an attempt id and a prior lifecycle delivers late frames.",
-      "sha256": "eb716351dc366837d57db4820360a64a283dcf1fcdbd94c9355155806e41a863"
+    "test/host-telegram-questions.test.mjs": {
+      "reason": "A synced multi-select question keeps the fork toggle keyboard; a typed reply still answers the same synced batch.",
+      "sha256": "0b4bb230bbf1e706076141ddb088d559a8e033350032878ed183d1eb5d4959fe"
     },
     "test/host.test.mjs": {
       "reason": "Test the upstream entrypoint separately; fork integration is covered by fork-host tests.",
-      "sha256": "c9fc7ce4306d9f1516162368c1bf97290a7288767496711d06d29d8176f6f0fa"
+      "sha256": "53e9cba6bdbd15602ae38dbbce94f5e4d152088534cbc4d93f4ee41e2a024c86"
+    },
+    "test/package-client-inject.test.mjs": {
+      "reason": "The fork keeps its dsh range spanning DSH 0.2.1-rc.2 through 0.2.3-alpha.4 and the web plus desktop profiles.",
+      "sha256": "7eecdf316dc4bcf96e2eb0a35d0eafb28f16af8008a351ad2ef0d2805175db0f"
     },
     "test/update-rpc.test.mjs": {
       "reason": "Test the upstream entrypoint separately; fork integration is covered by fork-host tests.",
-      "sha256": "b82b9fa8164b5d851d4dcc594f539ea9d3f5699886368eb0c2a3cc325176588a"
+      "sha256": "0c6701ca04bab8691e8a24f6ddfe5ebc40fb10df0673f28ff99b33fc967701d4"
     },
     "test/update-runtime.test.mjs": {
-      "reason": "Exercise private authenticated metadata lookup through desktop/CLI executors, malformed responses and conflicting scope registries.",
-      "sha256": "afa06d2aa7364d2ae4c950773bbf997c42008c75e1c94d1c9f49f449fe850e02"
+      "reason": "Exercise private authenticated metadata lookup through desktop/CLI executors, malformed responses and conflicting scope registries. Packaged Desktop updates read the @tokensapi scope registry.",
+      "sha256": "61ba675ff700e531fac162467eba71a027e32ec311dd20b4b1121d0c0faf011e"
     },
     "test/update-service.test.mjs": {
       "reason": "Exercise authenticated private metadata at check and install revalidation, reject changed releases/public origins, and retain lock/recovery coverage.",
@@ -188,26 +220,6 @@
     "test/update-ui.test.mjs": {
       "reason": "Assert fork package/private registry manual commands, safe profiles and version selection, plus the latest fallback notice.",
       "sha256": "89859bd996eba6dc4b2d9938a678135cfbb35f43de94ced4616026a56690d3cb"
-    },
-    "src/channels/telegram/telegram-controller.mjs": {
-      "reason": "Preserve fork Telegram controller behavior and require explicit opt-in for thinking-trace status; missing legacy settings remain off.",
-      "sha256": "de9d0bfb3610d0229673e74ff5e60e547839804e15aefc4722560b9df2b36ff4"
-    },
-    "plugin-src/client/channels/telegram/thinking-traces.js": {
-      "reason": "Default the Telegram thinking-trace settings switch to off unless the saved value is explicitly true.",
-      "sha256": "3e5b65367ec835dab0d86e970c94a4f8c5cc9cf78dd919dd75566ffdf7ed5cf0"
-    },
-    "plugin-src/client/channels/shared/token-api.js": {
-      "reason": "Normalize thinking traces as an explicit opt-in, including older Telegram status responses without the field.",
-      "sha256": "e5805a32b9ddf1e5119a33aed7822f3652b3cb54c387c716094fa1c55e4dceeb"
-    },
-    "test/channels/telegram/thinking-traces.test.mjs": {
-      "reason": "New Telegram bots default to off; explicit toggle choices continue to round-trip through configuration and status.",
-      "sha256": "5b5599500baf60cdda4e740fcc3aa6228a7f8f48542d0864d2473233cbcf9b8a"
-    },
-    "test/delivery-service.test.mjs": {
-      "reason": "Keep the rolled-over DS Bot delivery regression at top level so Node 22 does not cancel it when an unrelated parent test finishes. Assertions and runtime behavior remain unchanged.",
-      "sha256": "6e80262415e60ad3f438d565132bde4f2be4e28a572d4f3e54b31b196cfccf93"
     }
   }
 }

@@ -1,11 +1,11 @@
 {
-  "upstream": "c826bfa415d79669d8ebba206cf4a1eac554d8e2",
-  "local": "3e54203541d481db254acad94767ee278bcccff4",
+  "upstream": "608e46cfd8706754b518f9452ab912c60b88abae",
+  "local": "6471280080faeb35837b513843a264fd72238c99",
   "complete": true,
   "counts": {
-    "equal": 735,
-    "reviewed-fork-difference": 52,
-    "fork-only": 78
+    "equal": 809,
+    "reviewed-fork-difference": 55,
+    "fork-only": 81
   },
   "files": [
     {
@@ -311,6 +311,10 @@
       "status": "equal"
     },
     {
+      "path": "plugin-src/client/delivery-sync-rpc.js",
+      "status": "equal"
+    },
+    {
       "path": "plugin-src/client/delivery-sync-settings.js",
       "status": "equal"
     },
@@ -351,6 +355,10 @@
       "path": "plugin-src/client/i18n.js",
       "status": "reviewed-fork-difference",
       "reason": "Preserve connection-center and personal-authorization translations, dynamic template localization, and explicit English fallbacks for fork-only Russian keys."
+    },
+    {
+      "path": "plugin-src/client/im-channels.js",
+      "status": "equal"
     },
     {
       "path": "plugin-src/client/index.js",
@@ -429,6 +437,14 @@
       "path": "plugin-src/host/build.mjs",
       "status": "reviewed-fork-difference",
       "reason": "Fork package identity and build externals, including personal authorization."
+    },
+    {
+      "path": "plugin-src/host/channel-list-rpc.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "plugin-src/host/channel-selection.mjs",
+      "status": "equal"
     },
     {
       "path": "plugin-src/host/channels/dingtalk/connection-supervisor.mjs",
@@ -590,6 +606,10 @@
     },
     {
       "path": "plugin-src/host/channels/shared/production.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "plugin-src/host/channels/shared/reply-content-rpc.mjs",
       "status": "equal"
     },
     {
@@ -833,6 +853,10 @@
       "status": "equal"
     },
     {
+      "path": "plugin-src/host/ds-bot-notice-sync.mjs",
+      "status": "equal"
+    },
+    {
       "path": "plugin-src/host/ds-bot-question-sync.mjs",
       "status": "equal"
     },
@@ -908,7 +932,15 @@
       "reason": "Preserve fork Host bus contract declarations, packed-history compatibility and revision-aware live assistant streaming; reuse the upstream shared caller peer."
     },
     {
+      "path": "plugin-src/host/root-scope.mjs",
+      "status": "equal"
+    },
+    {
       "path": "plugin-src/host/rpc-authority.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "plugin-src/host/session-channel-projection.mjs",
       "status": "equal"
     },
     {
@@ -917,10 +949,6 @@
     },
     {
       "path": "plugin-src/host/session-sync-targets.mjs",
-      "status": "equal"
-    },
-    {
-      "path": "plugin-src/host/session-title-prefix.mjs",
       "status": "equal"
     },
     {
@@ -949,6 +977,10 @@
     {
       "path": "plugin-src/management-rpc.mjs",
       "status": "equal"
+    },
+    {
+      "path": "plugin-src/shared/connectors/dingtalk-authorization-url.js",
+      "status": "fork-only"
     },
     {
       "path": "plugin-src/shared/connectors/dingtalk-personal-contract.js",
@@ -996,6 +1028,10 @@
     },
     {
       "path": "src/channels/dingtalk/state-store.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/discord/approval-card.mjs",
       "status": "equal"
     },
     {
@@ -1127,7 +1163,15 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/feishu/merge-forward.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/feishu/message-utils.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/feishu/mp4-duration.mjs",
       "status": "equal"
     },
     {
@@ -1173,6 +1217,10 @@
     },
     {
       "path": "src/channels/feishu/step-push-mode.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/feishu/topic-key.mjs",
       "status": "equal"
     },
     {
@@ -1280,6 +1328,10 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/qq/approval-card.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/qq/config-store.mjs",
       "status": "equal"
     },
@@ -1325,6 +1377,19 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/qq/voice-settings.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/qq/voice-worker.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/qq/voice.mjs",
+      "status": "reviewed-fork-difference",
+      "reason": "Resolve the QQ voice encoder worker through the fork package name @tokensapi/dsh-connect; the package ships that one worker source file."
+    },
+    {
       "path": "src/channels/shared/AGENTS.md",
       "status": "equal"
     },
@@ -1341,6 +1406,10 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/shared/assistant-text-guard.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/shared/batch-input.mjs",
       "status": "equal"
     },
@@ -1354,6 +1423,10 @@
     },
     {
       "path": "src/channels/shared/busy-message-dispatcher.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/channel-capabilities.mjs",
       "status": "equal"
     },
     {
@@ -1482,6 +1555,10 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/shared/failure-log-file.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/shared/file-download.mjs",
       "status": "equal"
     },
@@ -1580,6 +1657,10 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/shared/i18n-en/shared-d.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/shared/i18n-en/slack.mjs",
       "status": "equal"
     },
@@ -1657,6 +1738,10 @@
     },
     {
       "path": "src/channels/shared/i18n-ru/shared-c.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/i18n-ru/shared-d.mjs",
       "status": "equal"
     },
     {
@@ -1740,6 +1825,10 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/shared/markdown-tables.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/shared/message-failure.mjs",
       "status": "equal"
     },
@@ -1764,6 +1853,10 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/shared/plan-goal-command.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/shared/preset-command.mjs",
       "status": "equal"
     },
@@ -1777,6 +1870,18 @@
     },
     {
       "path": "src/channels/shared/qr-encoding-error.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/qrcode.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/reply-content.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/reset-command.mjs",
       "status": "equal"
     },
     {
@@ -1812,7 +1917,23 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/shared/session-log.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/session-nav-command.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/shared/session-reply-recovery.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/session-ring-support.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/shared/session-ring.mjs",
       "status": "equal"
     },
     {
@@ -1838,7 +1959,7 @@
     {
       "path": "src/channels/shared/text-harness-bridge.mjs",
       "status": "reviewed-fork-difference",
-      "reason": "Preserve Telegram multi-select and approval buttons alongside upstream single-choice cards."
+      "reason": "Preserve Telegram multi-select and approval buttons alongside upstream single-choice cards. After a refused interaction card the question is sent as plain text; the fork keyboard is attached only when no card was attempted (multi-select). Synced questions pass upstream beforeDispatch in the same options."
     },
     {
       "path": "src/channels/shared/thinking-cadence.mjs",
@@ -1863,6 +1984,10 @@
     },
     {
       "path": "src/channels/shared/workspace-session.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "src/channels/slack/bot-message-access.mjs",
       "status": "equal"
     },
     {
@@ -1949,7 +2074,7 @@
     {
       "path": "src/channels/telegram/telegram-runtime.mjs",
       "status": "reviewed-fork-difference",
-      "reason": "Preserve PitWall reconnect ownership and require explicit thinking-trace opt-in when constructing the bridge."
+      "reason": "Preserve PitWall reconnect ownership and require explicit thinking-trace opt-in when constructing the bridge. sendText reads upstream beforeDispatch from the fork button options."
     },
     {
       "path": "src/channels/telegram/voice.mjs",
@@ -2048,6 +2173,10 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/weixin/reply-outbox.mjs",
+      "status": "equal"
+    },
+    {
       "path": "src/channels/weixin/state-store.mjs",
       "status": "equal"
     },
@@ -2100,6 +2229,14 @@
       "status": "equal"
     },
     {
+      "path": "src/channels/whatsapp/whatsapp-web-version.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/access-policy-command-allowlist.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/access-policy-host.test.mjs",
       "status": "equal"
     },
@@ -2116,8 +2253,17 @@
       "status": "equal"
     },
     {
+      "path": "test/assistant-text-guard.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/batch-input.test.mjs",
       "status": "equal"
+    },
+    {
+      "path": "test/bin-install.test.mjs",
+      "status": "reviewed-fork-difference",
+      "reason": "The fork installer removes @tokensapi/dsh-connect, so the uninstall hint names it."
     },
     {
       "path": "test/bot-alias-ui.test.mjs",
@@ -2154,6 +2300,14 @@
     },
     {
       "path": "test/channel-conversation-workspace.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channel-list-rpc.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channel-selection.test.mjs",
       "status": "equal"
     },
     {
@@ -2238,6 +2392,10 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/discord/approval-card.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/discord/client-ui.test.mjs",
       "status": "equal"
     },
@@ -2246,11 +2404,19 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/discord/interaction-stream.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/discord/owner-access.test.mjs",
       "status": "equal"
     },
     {
       "path": "test/channels/discord/production.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/discord/prompt-recovery.test.mjs",
       "status": "equal"
     },
     {
@@ -2271,6 +2437,10 @@
     },
     {
       "path": "test/channels/feishu/bridge.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/feishu/card-markdown.test.mjs",
       "status": "equal"
     },
     {
@@ -2318,6 +2488,10 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/feishu/final-answer-markdown.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/feishu/fixtures/ffmpeg-stub.sh",
       "status": "equal"
     },
@@ -2346,6 +2520,10 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/feishu/merge-forward.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/feishu/message-utils.test.mjs",
       "status": "equal"
     },
@@ -2363,6 +2541,10 @@
     },
     {
       "path": "test/channels/feishu/plugin-host.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/feishu/proactive-card.test.mjs",
       "status": "equal"
     },
     {
@@ -2399,6 +2581,10 @@
     },
     {
       "path": "test/channels/feishu/state-store.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/feishu/topic-session-sync.test.mjs",
       "status": "equal"
     },
     {
@@ -2462,6 +2648,10 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/qq/approval-card.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/qq/bridge.test.mjs",
       "status": "equal"
     },
@@ -2503,11 +2693,19 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/qq/session-retry.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/qq/state-recovery.test.mjs",
       "status": "equal"
     },
     {
       "path": "test/channels/qq/state-store.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/qq/voice.test.mjs",
       "status": "equal"
     },
     {
@@ -2596,7 +2794,15 @@
       "reason": "Normalize CRLF before comparing source template literals with runtime dictionary keys."
     },
     {
+      "path": "test/channels/shared/markdown-tables.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/shared/new-bot-access-policy.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/shared/plan-goal-command.test.mjs",
       "status": "equal"
     },
     {
@@ -2605,6 +2811,30 @@
     },
     {
       "path": "test/channels/shared/qr-encoding.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/shared/qrcode-loading.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/shared/reset-command.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/shared/session-nav-bridges.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/shared/session-nav-command.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/shared/session-ring-support.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/shared/session-ring.test.mjs",
       "status": "equal"
     },
     {
@@ -2630,6 +2860,10 @@
     },
     {
       "path": "test/channels/shared/text-harness-bridge.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/slack/bot-message-access.test.mjs",
       "status": "equal"
     },
     {
@@ -2811,6 +3045,10 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/wecom/state-store.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/wecom/stream-supervisor.test.mjs",
       "status": "equal"
     },
@@ -2836,6 +3074,14 @@
     },
     {
       "path": "test/channels/weixin/production.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/weixin/reply-outbox.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/weixin/session-sync.test.mjs",
       "status": "equal"
     },
     {
@@ -2887,6 +3133,14 @@
       "status": "equal"
     },
     {
+      "path": "test/channels/whatsapp/web-session.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/channels/whatsapp/web-version.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/channels/whatsapp/whatsapp.test.mjs",
       "status": "equal"
     },
@@ -2896,6 +3150,10 @@
     },
     {
       "path": "test/clear-command.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/client-channel-sessions.test.mjs",
       "status": "equal"
     },
     {
@@ -2939,7 +3197,8 @@
     },
     {
       "path": "test/client-plugin-page.test.mjs",
-      "status": "equal"
+      "status": "reviewed-fork-difference",
+      "reason": "Fork personal connectors preload their status over their own RPC shape, so the sidebar-call filter tolerates calls without a management method."
     },
     {
       "path": "test/client-service.test.mjs",
@@ -3049,8 +3308,7 @@
     },
     {
       "path": "test/delivery-service.test.mjs",
-      "status": "reviewed-fork-difference",
-      "reason": "Keep the rolled-over DS Bot delivery regression at top level so Node 22 does not cancel it when an unrelated parent test finishes. Assertions and runtime behavior remain unchanged."
+      "status": "equal"
     },
     {
       "path": "test/delivery-sync-language.test.mjs",
@@ -3067,6 +3325,10 @@
     {
       "path": "test/delivery-sync-targets.test.mjs",
       "status": "equal"
+    },
+    {
+      "path": "test/dingtalk-authorization-links.mjs",
+      "status": "fork-only"
     },
     {
       "path": "test/dingtalk-personal-client.test.mjs",
@@ -3097,7 +3359,15 @@
       "status": "equal"
     },
     {
+      "path": "test/ds-bot-notice-sync.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/email-channel-gate.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/failure-log-file.test.mjs",
       "status": "equal"
     },
     {
@@ -3197,6 +3467,10 @@
       "status": "equal"
     },
     {
+      "path": "test/helpers/loop-keeper.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/history-bridge.test.mjs",
       "status": "equal"
     },
@@ -3256,12 +3530,19 @@
     },
     {
       "path": "test/host-modern-harness-api.test.mjs",
-      "status": "reviewed-fork-difference",
-      "reason": "Retain the regression for revision-aware streaming when a replacement agent reuses an attempt id and a prior lifecycle delivers late frames."
+      "status": "equal"
     },
     {
       "path": "test/host-peer-range.test.mjs",
       "status": "fork-only"
+    },
+    {
+      "path": "test/host-qq-questions.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/host-root-scope.test.mjs",
+      "status": "equal"
     },
     {
       "path": "test/host-rpc-contract.test.mjs",
@@ -3278,6 +3559,15 @@
     {
       "path": "test/host-session-coordinator.test.mjs",
       "status": "equal"
+    },
+    {
+      "path": "test/host-startup-contract.test.mjs",
+      "status": "fork-only"
+    },
+    {
+      "path": "test/host-telegram-questions.test.mjs",
+      "status": "reviewed-fork-difference",
+      "reason": "A synced multi-select question keeps the fork toggle keyboard; a typed reply still answers the same synced batch."
     },
     {
       "path": "test/host.test.mjs",
@@ -3357,6 +3647,10 @@
       "status": "equal"
     },
     {
+      "path": "test/outbound-artifact-present.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/outbound-artifact-prompt.test.mjs",
       "status": "equal"
     },
@@ -3367,6 +3661,11 @@
     {
       "path": "test/outbound-artifact.test.mjs",
       "status": "equal"
+    },
+    {
+      "path": "test/package-client-inject.test.mjs",
+      "status": "reviewed-fork-difference",
+      "reason": "The fork keeps its dsh range spanning DSH 0.2.1-rc.2 through 0.2.3-alpha.4 and the web plus desktop profiles."
     },
     {
       "path": "test/permission-bridge.test.mjs",
@@ -3401,11 +3700,23 @@
       "status": "fork-only"
     },
     {
+      "path": "test/reply-content-settings.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/reply-content.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/reply-reference.test.mjs",
       "status": "equal"
     },
     {
       "path": "test/rpc-authority.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/session-archive-command.test.mjs",
       "status": "equal"
     },
     {
@@ -3425,6 +3736,10 @@
       "status": "equal"
     },
     {
+      "path": "test/session-channel-projection.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/session-corrupt-recovery.test.mjs",
       "status": "equal"
     },
@@ -3433,15 +3748,15 @@
       "status": "equal"
     },
     {
+      "path": "test/session-log-ranges.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/session-missing-recovery.test.mjs",
       "status": "equal"
     },
     {
       "path": "test/session-sync-coordinator.test.mjs",
-      "status": "equal"
-    },
-    {
-      "path": "test/session-title-prefix.test.mjs",
       "status": "equal"
     },
     {
@@ -3489,6 +3804,14 @@
       "status": "equal"
     },
     {
+      "path": "test/telegram-onboarding-marker.test.mjs",
+      "status": "equal"
+    },
+    {
+      "path": "test/telegram-safe-defaults.test.mjs",
+      "status": "equal"
+    },
+    {
       "path": "test/update-rpc.test.mjs",
       "status": "reviewed-fork-difference",
       "reason": "Test the upstream entrypoint separately; fork integration is covered by fork-host tests."
@@ -3496,7 +3819,7 @@
     {
       "path": "test/update-runtime.test.mjs",
       "status": "reviewed-fork-difference",
-      "reason": "Exercise private authenticated metadata lookup through desktop/CLI executors, malformed responses and conflicting scope registries."
+      "reason": "Exercise private authenticated metadata lookup through desktop/CLI executors, malformed responses and conflicting scope registries. Packaged Desktop updates read the @tokensapi scope registry."
     },
     {
       "path": "test/update-service.test.mjs",

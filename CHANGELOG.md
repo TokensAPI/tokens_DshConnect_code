@@ -6,6 +6,36 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-15
+
+### Added / 新增
+
+- 同步上游 dsh-im 至 main `608e46cf`（v5.14.1 之后 18 个提交；上次同步为 v5.10.0）。上游 v5.11.0 到 v5.14.1 的新功能与修复全部带入，连接中心、个人飞书/钉钉授权、私有源更新、Telegram 按钮与思考留痕默认关闭等本插件定制保持不变。
+  Sync upstream dsh-im to main `608e46cf` (18 commits after v5.14.1; the previous sync was v5.10.0). All upstream features and fixes from v5.11.0 through v5.14.1 are included; the connection center, personal Feishu/DingTalk authorization, private-registry updates, Telegram buttons and opt-in thinking traces stay as they were.
+- 会话导航与管理：`/ls` 列出会话环，`/go <n>`、`/prev`、`/next` 切换；`/sessionlist --all` 跨工作区列出并默认隐藏已归档会话；新增 `/sessionarchive` 与 `/sess` 短别名；机器人页工具栏新增只读的「会话历史」面板。
+  Session navigation: `/ls` lists the session ring and `/go <n>`, `/prev`, `/next` switch; `/sessionlist --all` lists across workspaces and hides archived sessions by default; `/sessionarchive` and the `/sess` alias are new; the bot page toolbar gains a read-only Session history panel.
+- 会话列表按会话来源显示 IM 渠道图标，不再给标题加前缀；改名或重新加载后图标仍在。
+  The session list shows the IM channel icon from the session's source instead of prefixing titles; the icon survives renames and reloads.
+- 按机器人的「投递内容」开关（过程正文、工具步骤、思考过程）；投递目标选择器显示会话信息并可一次创建多个目标；私聊双向同步未开全局选项时给出直达入口。
+  Per-bot reply-content switches (progress text, tool steps, reasoning); the delivery-target picker shows session details and creates several targets at once; private two-way sync links straight to the global options it still needs.
+- QQ：可开启语音气泡回传短音频（部分音频格式需要本机已安装 FFmpeg），模型可读取 QQ 语音转写；`/progress` 切换工具通知；引用消息中的图片和文件交给模型；按钮审批卡片；被网关拒绝时逐步退避重试；私聊可用文字回答已同步的桌面端提问。QQ 仍只支持手动填写 AppID/AppSecret，不提供扫码绑定。
+  QQ: optional voice bubbles for short audio results (some audio formats need FFmpeg installed on the host), and the model can read QQ voice transcripts; `/progress` toggles tool notices; images and files in quoted messages reach the model; button approval cards; gradual back-off when the gateway refuses a session; private chats can answer synced desktop questions by text. QQ still uses manual AppID/AppSecret setup only, without QR binding.
+- 飞书：可读取合并转发记录；话题绑定的会话能同步最终回答；仅 @ 模式下机器人创建的话题内追问不必再 @；大文件上传不再 15 秒中断，MP4 以视频标签回传；私聊表单可把密钥存入 DSH；修复半开连接重连、`/watchlist` 表单与过程卡本地图片被拒等问题。
+  Feishu: reads merged-forward records; topic-bound sessions receive final answers; follow-ups in bot-created topics no longer need an @ in mention-only mode; large uploads no longer stop at 15 seconds and MP4 returns as a video tag; private forms can save secrets to DSH; fixes for half-open reconnects, `/watchlist` forms and process cards rejected for local images.
+- Telegram：自动 Goal 轮次的提问可同步到唯一符合条件的私聊，Telegram 或 Web 先提交者生效；群聊识别 `/cmd@bot`；私聊白名单为空时回复本人的数字 User ID 与设置指引；新建机器人默认使用发送者白名单（已有机器人的保存策略不变）。
+  Telegram: questions from automatic Goal rounds can be synced to the single eligible private chat, and whichever of Telegram or Web answers first wins; groups recognise `/cmd@bot`; with an empty private allowlist the bot replies with the user's numeric ID and setup steps; new bots default to sender allowlists (saved policies of existing bots are unchanged).
+- Discord：消息按钮审批；提问或审批后的进度和完整回答按顺序显示在交互消息下方；Markdown 表格显示为对齐代码块。Slack：按频道与发送者的机器人/应用消息白名单及免 @ 白名单。微信：按入站额度分批投递、`/plan` 与 `/goal` 交给宿主命令、视频以原生视频消息发送。钉钉：交互后的最终回答单独发送，可选流式卡片或纯文本。WhatsApp：HD 照片不再重复回复、LID 自聊收到完整回答、Web 版本被拒时可恢复。
+  Discord: button approvals; progress and the full answer appear in order below the last question or approval; Markdown tables render as aligned code blocks. Slack: per-channel and per-sender bot/app message allowlists plus a no-mention list. WeChat: replies are scheduled within each inbound quota, `/plan` and `/goal` go to host commands, videos use native video messages. DingTalk: the final answer after an interaction is sent separately, with streaming cards or plain text per bot. WhatsApp: no duplicate reply for HD photos, complete answers in LID self-chats, recovery when a Web version is refused.
+- 通用：失败回合写入 `<DSH_HOME>/.dsh-im/failures.jsonl` 并带参考号；余额不足、上游异常、请求被拒、内容安全拒答分别给出明确原因；空回合提示可重试；模型把工具调用原文写进正文时给出提示；模型调用 `present` 的文件能送达 IM；按命令白名单 `commandAllowlist`；长会话按页读取日志，减少内存与卡顿。
+  General: each failed turn is appended to `<DSH_HOME>/.dsh-im/failures.jsonl` with a reference number; insufficient balance, upstream errors, rejected requests and content-safety refusals each get a clear reason; empty turns show a retryable error; raw tool-call text in a reply is flagged; files from the `present` tool reach IM chats; per-command `commandAllowlist`; long sessions read their log page by page to cut memory use and stalls.
+
+### Changed / 变更
+
+- 兼容范围同时覆盖 0.7 底座（DSH 0.2.1-rc.2）和新底座（DSH 0.2.3-alpha.4），保留 desktop profile；`dshReleases` 补登 0.2.0-rc.2、0.2.1-rc.2、0.2.2-rc.5、0.2.3-alpha.3。客户端依赖列表改用两个宿主都存在的客户端包，去掉 0.2.3 已不存在的 `dsh-client-runtime` 与 `dsh-client-ui-slots`。发布包新增 QQ 语音转码 worker（`src/channels/qq/voice-worker.mjs`），可选依赖 `silk-wasm`、`mpg123-decoder`，`@tencent-connect/qqbot-nodejs` 升至 1.1.0；锁文件中的 `ws` 为 8.23.1。
+  The compatibility range covers both the 0.7 base (DSH 0.2.1-rc.2) and the new base (DSH 0.2.3-alpha.4) and keeps the desktop profile; `dshReleases` adds 0.2.0-rc.2, 0.2.1-rc.2, 0.2.2-rc.5 and 0.2.3-alpha.3. The client inject list now names client packages present on both hosts, dropping `dsh-client-runtime` and `dsh-client-ui-slots`, which DSH 0.2.3 no longer has. The package adds the QQ voice encoder worker (`src/channels/qq/voice-worker.mjs`) with optional `silk-wasm` and `mpg123-decoder`; `@tencent-connect/qqbot-nodejs` is 1.1.0 and `ws` in the lockfile is 8.23.1.
+- Telegram 同步提问与本插件按钮并存：交互卡片被平台拒绝时按上游回退为纯文本；多选题仍带本插件的勾选按钮；停止插件时会在有限时间内撤下已同步提问的按钮。
+  Telegram synced questions work alongside this plugin's buttons: a refused interaction card falls back to plain text as upstream does, multi-select questions keep this plugin's toggle buttons, and stopping the plugin removes the keyboard of a synced question within a bounded time.
+
 ## [2.10.3] - 2026-12-15
 
 ### Fixed / 修复
@@ -575,6 +605,7 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 [2.9.8]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.9.7...v2.9.8
 
+[2.11.0]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.10.3...v2.11.0
 [2.10.3]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.10.0...v2.10.1

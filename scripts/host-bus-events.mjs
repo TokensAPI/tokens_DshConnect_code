@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // `ctx.on('<name>', ...)` accepts any string, so the host has no way to tell a
@@ -45,9 +45,16 @@ function typeDeclarationFiles(directory, out = []) {
  */
 export function declaredHostBusEvents(hostRoot) {
   const hostRequire = createRequire(resolve(hostRoot, 'package.json'));
-  // Resolve one known package to find the installed @deepseek-ai scope, rather
-  // than guessing at a node_modules layout.
-  const scope = resolve(hostRequire.resolve('@deepseek-ai/dsh-session/package.json'), '../..');
+  // Prefer the host root's own @deepseek-ai scope. On the 0.8 gate host root
+  // (DSH 0.2.3) every package there is a junction into the monorepo staging,
+  // and resolving one package follows the junction to its real directory, whose
+  // parent holds only that package's workspace group (packages/core/*): the scan
+  // then misses every event declared elsewhere. Fall back to resolving one known
+  // package for an installed layout that has no scope directory at the root.
+  const rootScope = join(resolve(hostRoot), 'node_modules', '@deepseek-ai');
+  const scope = existsSync(rootScope)
+    ? rootScope
+    : resolve(hostRequire.resolve('@deepseek-ai/dsh-session/package.json'), '../..');
   const names = new Set();
   for (const packageDirectory of readdirSync(scope)) {
     for (const file of typeDeclarationFiles(join(scope, packageDirectory, 'lib', 'types'))) {

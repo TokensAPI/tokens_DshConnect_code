@@ -223,10 +223,15 @@ test('every endpoint the bridge calls exists in the host\'s own descriptors', { 
   const packages = [
     '@deepseek-ai/dsh-api-session-controller',
     '@deepseek-ai/dsh-api-workspace-controller',
+    // dsh 0.2.3 serves the model catalog here as `models/catalog`.
+    '@deepseek-ai/dsh-api-settings-controller',
   ];
   const declared = new Map();
   for (const name of packages) {
-    const generated = await loadFile(name, 'lib/typert.host.js');
+    const generated = await loadFile(name, 'lib/typert.host.js').catch((error) => {
+      if (name === '@deepseek-ai/dsh-api-settings-controller') return { TYPERT: { invocations: [] } };
+      throw error;
+    });
     for (const descriptor of generated.TYPERT.invocations) {
       declared.set(`${descriptor.namespace}/${descriptor.method}`, descriptor);
     }
@@ -241,7 +246,7 @@ test('every endpoint the bridge calls exists in the host\'s own descriptors', { 
     ['session/prompt', undefined],
     ['session/rename', undefined],
     ['session/cancel', undefined],
-    ['session/modelCatalog', undefined],
+    [declared.has('models/catalog') ? 'models/catalog' : 'session/modelCatalog', undefined],
     ['session/selectModel', undefined],
   ];
   const missing = expected.filter(([endpoint]) => !declared.has(endpoint)).map(([endpoint]) => endpoint);

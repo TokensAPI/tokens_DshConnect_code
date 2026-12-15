@@ -6,6 +6,7 @@ import {
   SKIP_WITHOUT_HOST,
   gatewayRequiresPeer,
   hostVersion,
+  modelCatalogEndpoint,
   realHostGateway,
 } from './support/real-host-gateway.mjs';
 
@@ -112,7 +113,9 @@ function scriptedControllers() {
     },
     page(request) {
       record('session/page', request);
-      return { records: sessionRecords(), hasMore: false };
+      // dsh 0.2.3 answers with the inclusive cut it read through; older hosts
+      // ignore the extra field.
+      return { records: sessionRecords(), hasMore: false, cursor: request.throughSeq ?? 1 };
     },
     prompt(request) {
       record('session/prompt', request);
@@ -160,7 +163,23 @@ function scriptedControllers() {
       };
     },
   };
-  return { calls, receivers: { sessionController, workspaceController } };
+  // dsh 0.2.3 moved the catalog to the settings controller (`models/catalog`).
+  const modelController = {
+    catalog() {
+      record('models/catalog', undefined);
+      return {
+        default: { provider: 'deepseek', model: 'chat' },
+        routableProviders: ['deepseek'],
+        groups: [{ id: 'deepseek', name: 'DeepSeek', models: [{ id: 'chat', name: 'Chat' }] }],
+        failures: [],
+      };
+    },
+  };
+  return {
+    calls,
+    receivers: { sessionController, workspaceController },
+    optionalReceivers: { modelController },
+  };
 }
 
 /**
@@ -170,8 +189,8 @@ function scriptedControllers() {
  * @returns the bridge, the call log, and the fixture.
  */
 async function bridgeOverRealGateway(options = {}) {
-  const { calls, receivers } = scriptedControllers();
-  const fixture = await realHostGateway({ receivers, ...options });
+  const { calls, receivers, optionalReceivers } = scriptedControllers();
+  const fixture = await realHostGateway({ receivers, optionalReceivers, ...options });
   return { api: modernHarnessApi(fixture.app), calls, fixture };
 }
 
@@ -301,15 +320,16 @@ test('HOST-RPC-09 sessions.cancel stops the running turn', { skip }, async () =>
 });
 
 test('HOST-RPC-10 llm.models and sessions.models read the model catalog', { skip }, async () => {
-  const { api, calls } = await bridgeOverRealGateway();
-  const models = ok(await api.llm.models({ rpcId: 'rpc-10a', payload: {} }), 'session/modelCatalog');
+  const { api, calls, fixture } = await bridgeOverRealGateway();
+  const catalog = modelCatalogEndpoint(fixture.descriptors);
+  const models = ok(await api.llm.models({ rpcId: 'rpc-10a', payload: {} }), catalog);
   assert.deepEqual(models.groups.map((group) => group.id), ['deepseek']);
   const session = ok(await api.sessions.models({
     rpcId: 'rpc-10b', payload: { sessionId: SESSION_ID },
-  }), 'session/modelCatalog + session/list');
+  }), `${catalog} + session/list`);
   assert.deepEqual(session.current, { provider: 'deepseek', model: 'chat' });
   assert.equal(session.routable, true);
-  assert.ok(calls.some((call) => call.endpoint === 'session/modelCatalog'));
+  assert.ok(calls.some((call) => call.endpoint === catalog));
   assert.ok(calls.some((call) => call.endpoint === 'session/list'));
 });
 
@@ -364,7 +384,7 @@ test('HOST-RPC-13 the host exports every endpoint the bridge calls', { skip }, a
     ['session/prompt', undefined],
     ['session/rename', undefined],
     ['session/cancel', undefined],
-    ['session/modelCatalog', undefined],
+    [modelCatalogEndpoint(fixture.descriptors), undefined],
     ['session/selectModel', undefined],
   ];
   const missing = expected

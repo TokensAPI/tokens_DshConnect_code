@@ -32,6 +32,22 @@ const CONTROLLER_PACKAGES = [
   '@deepseek-ai/dsh-api-session-controller',
   '@deepseek-ai/dsh-api-workspace-controller',
 ];
+// dsh 0.2.3 serves the model catalog from the settings controller's
+// `models/catalog` instead of `session/modelCatalog`. Older hosts that ship the
+// package have no such endpoint, and hosts without it simply skip it.
+const OPTIONAL_CONTROLLER_PACKAGES = [
+  '@deepseek-ai/dsh-api-settings-controller',
+];
+
+/**
+ * The catalog endpoint this host serves, the way the bridge picks it.
+ *
+ * @param descriptors - the host's registered invocation descriptors.
+ * @returns `models/catalog` on dsh 0.2.3+, otherwise `session/modelCatalog`.
+ */
+export function modelCatalogEndpoint(descriptors) {
+  return descriptors.has('models/catalog') ? 'models/catalog' : 'session/modelCatalog';
+}
 
 function hostRequire() {
   return createRequire(resolve(HOST_ROOT, 'package.json'));
@@ -121,7 +137,7 @@ function operatorPeerShape(ctx) {
  * @returns the live context, the registered descriptors, and a result-schema
  *   validator bound to them.
  */
-export async function realHostGateway({ receivers, withConnection = true }) {
+export async function realHostGateway({ receivers, optionalReceivers = {}, withConnection = true }) {
   const cordis = await loadHost('@deepseek-ai/cordis');
   const registry = await loadHost('@deepseek-ai/dsh-typert-registry');
   const gateway = await loadHost('@deepseek-ai/dsh-api-gateway');
@@ -149,7 +165,18 @@ export async function realHostGateway({ receivers, withConnection = true }) {
   await app.plugin(gateway.TypertGatewayService);
 
   const descriptors = new Map();
-  for (const name of CONTROLLER_PACKAGES) {
+  const controllerPackages = [
+    ...CONTROLLER_PACKAGES,
+    ...OPTIONAL_CONTROLLER_PACKAGES.filter((name) => {
+      try {
+        hostRequire().resolve(`${name}/package.json`);
+        return true;
+      } catch {
+        return false;
+      }
+    }),
+  ];
+  for (const name of controllerPackages) {
     const generated = await loadHostFile(name, 'lib/typert.host.js');
     for (const descriptor of generated.TYPERT.invocations) {
       descriptors.set(`${descriptor.namespace}/${descriptor.method}`, descriptor);
@@ -184,7 +211,14 @@ export async function realHostGateway({ receivers, withConnection = true }) {
     return value;
   };
 
-  for (const [serviceKey, receiver] of Object.entries(receivers)) {
+  // An optional receiver stands in for a controller only where this host
+  // declares one, so the bridge's own capability check sees the same thing.
+  const served = (serviceKey) => [...descriptors.values()].some((descriptor) => descriptor.service === serviceKey);
+  const active = {
+    ...receivers,
+    ...Object.fromEntries(Object.entries(optionalReceivers).filter(([serviceKey]) => served(serviceKey))),
+  };
+  for (const [serviceKey, receiver] of Object.entries(active)) {
     const namespace = [...descriptors.values()]
       .find((descriptor) => descriptor.service === serviceKey)?.namespace;
     assert.ok(namespace, `this host declares no namespace served by ${serviceKey}`);

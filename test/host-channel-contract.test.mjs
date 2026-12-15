@@ -94,8 +94,10 @@ function liveSessionControllers() {
         projections: { asOfSeq: seq, values: {} },
       };
     },
-    page() {
-      return { records: [...records], hasMore: false };
+    page(request) {
+      // dsh 0.2.3 answers with the inclusive cut it read through; older hosts
+      // ignore the extra field.
+      return { records: [...records], hasMore: false, cursor: request?.throughSeq ?? seq };
     },
     prompt(request) {
       prompts.push(request);
@@ -165,13 +167,19 @@ function liveSessionControllers() {
       };
     },
   };
-  return { prompts, receivers: { sessionController, workspaceController } };
+  // dsh 0.2.3 moved the catalog to the settings controller (`models/catalog`).
+  const modelController = { catalog: () => sessionController.modelCatalog() };
+  return {
+    prompts,
+    receivers: { sessionController, workspaceController },
+    optionalReceivers: { modelController },
+  };
 }
 
 for (const [name, Client, prefix] of CHANNELS) {
   test(`${name} answers an inbound message through the real host`, { skip }, async () => {
-    const { prompts, receivers } = liveSessionControllers();
-    const fixture = await realHostGateway({ receivers });
+    const { prompts, receivers, optionalReceivers } = liveSessionControllers();
+    const fixture = await realHostGateway({ receivers, optionalReceivers });
     const apiProxy = modernHarnessApi(fixture.app);
     const client = new Client({
       apiProxy,

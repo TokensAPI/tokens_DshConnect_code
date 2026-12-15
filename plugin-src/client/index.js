@@ -16,7 +16,10 @@ import {
   replacePageLocation,
 } from './loopback-recovery.js';
 import { installImStyles } from './styles.js';
-import { installConnectionCenterNavIcon } from './settings-nav-icon.js';
+import {
+  installConnectionCenterNavIcon,
+  registerConnectionCenterNavIcon,
+} from './settings-nav-icon.js';
 import { WorkspaceDirectoryPickerContext } from './workspace-editor.js';
 
 export const name = 'connect-settings';
@@ -211,6 +214,9 @@ export function apply(ctx) {
     () => installConnectionCenterNavIcon(),
     'dsh-connect: replace the fallback settings navigation icon',
   );
+  // Waits for a host that declares the slot (DSH 0.2.3+); released on unload.
+  const stopNavIcon = registerConnectionCenterNavIcon(ctx);
+  ctx.effect(() => stopNavIcon, 'dsh-connect: register the settings navigation icon');
 
   ctx.effect(() => {
     const disposeConnectionStyles = installConnectionStyles();

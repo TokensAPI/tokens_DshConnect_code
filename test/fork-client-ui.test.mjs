@@ -64,8 +64,11 @@ import {
 } from '../plugin-src/client/i18n.js';
 import {
   CONNECTION_CENTER_NAV_ATTRIBUTE,
+  CONNECTION_CENTER_SECTION_ID,
+  ConnectionCenterNavIcon,
   installConnectionCenterNavIcon,
   markConnectionCenterNav,
+  registerConnectionCenterNavIcon,
 } from '../plugin-src/client/settings-nav-icon.js';
 
 const STYLES_URL = new URL('../plugin-src/client/styles.js', import.meta.url);
@@ -261,10 +264,12 @@ test('connection center category switch reveals app authorization without a long
 });
 
 test('connection center marks its settings navigation entry with a dedicated network icon hook', () => {
-  function button(label) {
+  // DSH 0.2.1 layout: the glyph is the button's own child.
+  function button(label, children = [{ tagName: 'svg' }, { tagName: 'span' }]) {
     const attributes = new Map();
     return {
       attributes,
+      children,
       querySelectorAll: () => [{ textContent: label }],
       setAttribute: (name, value) => attributes.set(name, value),
       removeAttribute: (name) => attributes.delete(name),
@@ -273,12 +278,15 @@ test('connection center marks its settings navigation entry with a dedicated net
 
   const connectionCenter = button('连接中心');
   const plugins = button('插件');
+  // DSH 0.2.3 layout: the glyph sits inside a span the host fills from the
+  // settings.section.icon slot, so a CSS overlay would draw a second icon.
+  const slotted = button('Connection center', [{ tagName: 'SPAN' }, { tagName: 'SPAN' }]);
   const root = {
     body: {},
     querySelectorAll(selector) {
-      if (selector === 'nav button') return [connectionCenter, plugins];
+      if (selector === 'nav button') return [connectionCenter, plugins, slotted];
       if (selector === `[${CONNECTION_CENTER_NAV_ATTRIBUTE}]`) {
-        return [connectionCenter, plugins].filter((entry) =>
+        return [connectionCenter, plugins, slotted].filter((entry) =>
           entry.attributes.has(CONNECTION_CENTER_NAV_ATTRIBUTE));
       }
       return [];
@@ -303,6 +311,7 @@ test('connection center marks its settings navigation entry with a dedicated net
   assert.deepEqual(markConnectionCenterNav(root), [connectionCenter]);
   assert.equal(connectionCenter.attributes.get(CONNECTION_CENTER_NAV_ATTRIBUTE), 'true');
   assert.equal(plugins.attributes.has(CONNECTION_CENTER_NAV_ATTRIBUTE), false);
+  assert.equal(slotted.attributes.has(CONNECTION_CENTER_NAV_ATTRIBUTE), false);
 
   const dispose = installConnectionCenterNavIcon(root, Observer);
   assert.deepEqual(observed, {
@@ -312,6 +321,33 @@ test('connection center marks its settings navigation entry with a dedicated net
   dispose();
   assert.equal(observerDisconnected, true);
   assert.equal(connectionCenter.attributes.has(CONNECTION_CENTER_NAV_ATTRIBUTE), false);
+});
+
+test('connection center registers its navigation icon through the host settings.section.icon slot', () => {
+  const calls = [];
+  const ctx = {
+    slots: {
+      inject(name, install) {
+        calls.push(['inject', name]);
+        return install();
+      },
+      register(options, component) {
+        calls.push(['register', options, component]);
+        return () => calls.push(['unregister']);
+      },
+    },
+  };
+  const dispose = registerConnectionCenterNavIcon(ctx);
+  assert.deepEqual(calls, [
+    ['inject', 'settings.section.icon'],
+    ['register', { name: 'settings.section.icon', id: CONNECTION_CENTER_SECTION_ID }, ConnectionCenterNavIcon],
+  ]);
+  assert.equal(CONNECTION_CENTER_SECTION_ID, 'connect');
+  dispose();
+  assert.deepEqual(calls.at(-1), ['unregister']);
+  const markup = renderToStaticMarkup(React.createElement(ConnectionCenterNavIcon, { size: 16, active: false }));
+  assert.match(markup, /^<svg[^>]*width="16"[^>]*height="16"[^>]*viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"/);
+  assert.equal((markup.match(/<rect /g) ?? []).length, 3);
 });
 
 test('Feishu creates a reusable app while connecting only the IM bot', async () => {
@@ -463,6 +499,7 @@ test('every shipped Chinese client string has an English projection', async () =
 test('client registers a live bilingual locale seat and directory picker for the connection center', async () => {
   const effects = [];
   const registrations = [];
+  const injectedSlots = [];
   const dictionaries = [];
   const directoryCalls = [];
   const rpcCall = async () => ({ ok: true, value: {} });
@@ -493,8 +530,9 @@ test('client registers a live bilingual locale seat and directory picker for the
     },
     slots: {
       inject(name, install) {
-        assert.equal(name, 'settings.section');
-        install();
+        injectedSlots.push(name);
+        // Hosts before 0.2.3 never declare the icon slot, so its wait never runs.
+        if (name === 'settings.section') install();
       },
       register(options, component) {
         registrations.push({ options, component });
@@ -511,6 +549,7 @@ test('client registers a live bilingual locale seat and directory picker for the
     effects.find((entry) => entry.label === 'im-settings: client panel service').install();
 
     assert.deepEqual(clientInject, ['slots', 'connection', 'locale', 'workspaces']);
+    assert.deepEqual(injectedSlots.sort(), ['settings.section', 'settings.section.icon']);
     assert.equal(dictionaries[0].namespace, IM_LOCALE_NAMESPACE);
     assert.deepEqual(Object.keys(dictionaries[0].value.en).sort(), Object.keys(dictionaries[0].value.zh).sort());
     assert.equal(registrations.length, 1);

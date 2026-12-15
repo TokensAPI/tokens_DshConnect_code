@@ -15,6 +15,8 @@
 - Client inject list follows upstream (rows that exist on DSH 0.2.1-rc.2 and 0.2.3-alpha.4); the fork keeps its `dsh` range and the desktop profile.
 - Telegram: synced questions (upstream #701) pass `beforeDispatch` inside the fork button options. A refused interaction card falls back to plain text as upstream does; the fork keyboard is attached only to questions without a card (multi-select). The reconnect gate lets the bounded keyboard-retiring edit through after stop.
 - Upstream removed the session-title prefix in favour of a Session projection (channel icon from the session source); the fork follows.
+- The host range floor is raised to `>=0.2.0-rc.2 <0.3.0-0` (peers and `dsh.compatibility`); the 0.1 line is no longer shipped and was not tested with this sync.
+- Fork fix on top of upstream: opening the session history from the settings section closes settings first (the panel lives in the main area, behind the settings dialog).
 
 ## Earlier pinned integration (2.10.x)
 

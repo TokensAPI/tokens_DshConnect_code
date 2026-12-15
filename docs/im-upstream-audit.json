@@ -1,6 +1,6 @@
 {
   "upstream": "608e46cfd8706754b518f9452ab912c60b88abae",
-  "local": "6471280080faeb35837b513843a264fd72238c99",
+  "local": "e7fd51226bb3d8dc706181409d288080c741b240",
   "complete": true,
   "counts": {
     "equal": 809,
@@ -419,7 +419,7 @@
     {
       "path": "plugin-src/client/upstream-im.js",
       "status": "reviewed-fork-difference",
-      "reason": "Embed upstream settings and panel service inside the connection-center wrapper through explicit Panel, dependency and registration hooks while retaining locale lifecycle."
+      "reason": "Embed upstream settings and panel service inside the connection-center wrapper through explicit Panel, dependency and registration hooks while retaining locale lifecycle. Opening the session history from a settings section first calls the shell close, because the history panel opens in the main area behind the settings dialog."
     },
     {
       "path": "plugin-src/client/workspace-directory-picker.js",
@@ -3198,7 +3198,7 @@
     {
       "path": "test/client-plugin-page.test.mjs",
       "status": "reviewed-fork-difference",
-      "reason": "Fork personal connectors preload their status over their own RPC shape, so the sidebar-call filter tolerates calls without a management method."
+      "reason": "Fork personal connectors preload their status over their own RPC shape, so the sidebar-call filter tolerates calls without a management method. Covers that the settings section closes settings before switching to the session history panel."
     },
     {
       "path": "test/client-service.test.mjs",

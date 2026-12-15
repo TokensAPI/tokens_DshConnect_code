@@ -50,8 +50,8 @@
       "sha256": "8f2992259ee4bf472ced9d7f34888fab725c93634974808f5a7abc8231c446f0"
     },
     "plugin-src/client/upstream-im.js": {
-      "reason": "Embed upstream settings and panel service inside the connection-center wrapper through explicit Panel, dependency and registration hooks while retaining locale lifecycle.",
-      "sha256": "ac29b2cf1db3e23fcdfe354b96afac5a72d93b3c64944fd89613dae5e353fc9b"
+      "reason": "Embed upstream settings and panel service inside the connection-center wrapper through explicit Panel, dependency and registration hooks while retaining locale lifecycle. Opening the session history from a settings section first calls the shell close, because the history panel opens in the main area behind the settings dialog.",
+      "sha256": "6c33fcc24617324c2f7f0c7172dfe1d8d07b786014f9d7d23d5de2afdfaaf16b"
     },
     "plugin-src/host/build.mjs": {
       "reason": "Fork package identity and build externals, including personal authorization.",
@@ -75,7 +75,7 @@
     },
     "plugin-src/host/modern-harness-api.mjs": {
       "reason": "Preserve fork Host bus contract declarations, packed-history compatibility and revision-aware live assistant streaming; reuse the upstream shared caller peer.",
-      "sha256": "623e868b03ceca233f70385b92b62ae27c13ead384056b1ef96811fea57ec503"
+      "sha256": "f1e8dd4f32993726737e7fe141d42f571d2c8d508686b08564f129f2ca31eb41"
     },
     "plugin-src/host/update-runtime.mjs": {
       "reason": "Query private release metadata through the existing authenticated host package-manager executor; retain bounded cancellation, profile and registry checks.",
@@ -174,8 +174,8 @@
       "sha256": "2de461f1527416e36c19982b4a98d4af7e785fa6b58c949add60e3f9bd232b58"
     },
     "test/client-plugin-page.test.mjs": {
-      "reason": "Fork personal connectors preload their status over their own RPC shape, so the sidebar-call filter tolerates calls without a management method.",
-      "sha256": "014d7b6a055e66a7aea9002f5802e9c1ed336483926e844e436f6fed73e02aa6"
+      "reason": "Fork personal connectors preload their status over their own RPC shape, so the sidebar-call filter tolerates calls without a management method. Covers that the settings section closes settings before switching to the session history panel.",
+      "sha256": "9a3a393b67e6b5a27882ef139f75f93be57e4324ce3e04100043d409008f23e7"
     },
     "test/client-service.test.mjs": {
       "reason": "Exercise the embedded upstream client service independently; fork wrapper behavior has separate tests.",
@@ -203,7 +203,7 @@
     },
     "test/package-client-inject.test.mjs": {
       "reason": "The fork keeps its dsh range spanning DSH 0.2.1-rc.2 through 0.2.3-alpha.4 and the web plus desktop profiles.",
-      "sha256": "7eecdf316dc4bcf96e2eb0a35d0eafb28f16af8008a351ad2ef0d2805175db0f"
+      "sha256": "79ffb906f9a2a752cf4d00df6d2c7c2894a552fa63c40322a111c452769128ed"
     },
     "test/update-rpc.test.mjs": {
       "reason": "Test the upstream entrypoint separately; fork integration is covered by fork-host tests.",

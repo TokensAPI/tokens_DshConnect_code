@@ -8,7 +8,6 @@ This file starts at 2.10.3; earlier versions are listed, in Chinese and English,
 
 - Sync upstream dsh-im to main `608e46cf` (18 commits after v5.14.1; the previous sync was v5.10.0). All upstream features and fixes from v5.11.0 through v5.14.1 are included; the connection center, personal Feishu/DingTalk authorization, private-registry updates, Telegram buttons and opt-in thinking traces stay as they were.
 - Session navigation: `/ls` lists the session ring and `/go <n>`, `/prev`, `/next` switch; `/sessionlist --all` lists across workspaces and hides archived sessions by default; `/sessionarchive` and the `/sess` alias are new; the bot page toolbar gains a read-only Session history panel.
-- The session list shows the IM channel icon from the session's source instead of prefixing titles; the icon survives renames and reloads.
 - Per-bot reply-content switches (progress text, tool steps, reasoning); the delivery-target picker shows session details and creates several targets at once; private two-way sync links straight to the global options it still needs.
 - QQ: optional voice bubbles for short audio results (some audio formats need FFmpeg installed on the host), and the model can read QQ voice transcripts; `/progress` toggles tool notices; images and files in quoted messages reach the model; button approval cards; gradual back-off when the gateway refuses a session; private chats can answer synced desktop questions by text. QQ still uses manual AppID/AppSecret setup only, without QR binding.
 - Feishu: reads merged-forward records; topic-bound sessions receive final answers; follow-ups in bot-created topics no longer need an @ in mention-only mode; large uploads no longer stop at 15 seconds and MP4 returns as a video tag; private forms can save secrets to DSH; fixes for half-open reconnects, `/watchlist` forms and process cards rejected for local images.
@@ -18,8 +17,14 @@ This file starts at 2.10.3; earlier versions are listed, in Chinese and English,
 
 ### Changed
 
-- The compatibility range covers both the 0.7 base (DSH 0.2.1-rc.2) and the new base (DSH 0.2.3-alpha.4) and keeps the desktop profile; `dshReleases` adds 0.2.0-rc.2, 0.2.1-rc.2, 0.2.2-rc.5 and 0.2.3-alpha.3. The client inject list now names client packages present on both hosts, dropping `dsh-client-runtime` and `dsh-client-ui-slots`, which DSH 0.2.3 no longer has. The package adds the QQ voice encoder worker (`src/channels/qq/voice-worker.mjs`) with optional `silk-wasm` and `mpg123-decoder`; `@tencent-connect/qqbot-nodejs` is 1.1.0 and `ws` in the lockfile is 8.23.1.
+- Session titles no longer get a channel prefix (following upstream): sessions started from an IM chat used to carry the channel name in front of the title; titles now stay as they are, and the session list shows the WeChat, Feishu or other channel icon from the session's source instead. The icon survives renames and reloads. Stored titles of existing sessions are not rewritten; an old channel prefix is shown as the icon in the list.
+- The compatibility range is now `>=0.2.0-rc.2 <0.3.0-0` (host peers included), covering the 0.7 base (DSH 0.2.1-rc.2) and the new base (DSH 0.2.3-alpha.4) and keeping the desktop profile. The DSH 0.1 line is no longer supported (the product no longer ships 0.1 hosts and this release was not tested there); `dshReleases` lists only 0.2.0-rc.2, 0.2.1-rc.2, 0.2.2-rc.5, 0.2.3-alpha.3 and 0.2.3-alpha.4. The client inject list now names client packages present on both hosts, dropping `dsh-client-runtime` and `dsh-client-ui-slots`, which DSH 0.2.3 no longer has. The package adds the QQ voice encoder worker (`src/channels/qq/voice-worker.mjs`) with optional `silk-wasm` and `mpg123-decoder`; `@tencent-connect/qqbot-nodejs` is 1.1.0 and `ws` in the lockfile is 8.23.1.
 - Telegram synced questions work alongside this plugin's buttons: a refused interaction card falls back to plain text as upstream does, multi-select questions keep this plugin's toggle buttons, and stopping the plugin removes the keyboard of a synced question within a bounded time.
+- The README documents the new commands: `/ls`, `/go`, `/prev`, `/next`, `/sessionlist --all`, `/sessionarchive`, `/sess`, QQ's `/progress`, and WeChat's `/plan` and `/goal`.
+
+### Fixed
+
+- Clicking Session history in Settings → Connection Center opened the panel behind the settings dialog, so nothing seemed to happen. Settings now closes first and the session history opens in front.
 
 ## [2.10.3] - 2026-12-15
 

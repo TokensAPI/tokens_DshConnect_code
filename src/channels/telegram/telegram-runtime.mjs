@@ -26,6 +26,7 @@ import {
   normalizeThinkingNumbering,
   normalizeSendLimitPerMinute,
   TELEGRAM_ACCESS_MODES,
+  TELEGRAM_USER_ID,
 } from './config-store.mjs';
 
 function commandMenuEntries(catalog, translate) {
@@ -106,10 +107,13 @@ function mentionedUsername(message, username) {
     [message?.caption, message?.caption_entities],
   ].some(([text, entities]) => typeof text === 'string' && Array.isArray(entities)
     && entities.some((entity) => {
-      if (entity?.type !== 'mention' || !Number.isInteger(entity.offset)
+      if (!['mention', 'bot_command'].includes(entity?.type) || !Number.isInteger(entity.offset)
         || !Number.isInteger(entity.length)) return false;
-      return text.slice(entity.offset, entity.offset + entity.length).toLowerCase()
-        === `@${username.toLowerCase()}`;
+      const covered = text.slice(entity.offset, entity.offset + entity.length).toLowerCase();
+      // A command picked from the group menu is `/cmd@bot`: the suffix addresses this bot.
+      return entity.type === 'mention'
+        ? covered === `@${username.toLowerCase()}`
+        : covered.endsWith(`@${username.toLowerCase()}`) && covered.startsWith('/');
     }));
 }
 
@@ -798,7 +802,10 @@ export class TelegramBotClient {
     return this.#buttons.handle(query, accept, allowed);
   }
 
+  // `buttons` carries the fork's inline keyboard; a synced question adds
+  // upstream's `beforeDispatch` to the same options object.
   async sendText(target, text, buttons) {
+    const beforeDispatch = buttons?.beforeDispatch;
     const chunks = splitTelegramRegularText(text);
     const providerMessageIds = [];
     const keyboard = this.#buttons.create(target, buttons);
@@ -810,6 +817,7 @@ export class TelegramBotClient {
         replyMarkup: index === chunks.length - 1 ? keyboard?.markup : undefined,
         replyToMessageId: index === 0 ? target.replyToMessageId : undefined,
         messageThreadId: target.messageThreadId,
+        ...(beforeDispatch ? { beforeDispatch } : {}),
         signal: this.#signal,
       });
       if (Number.isSafeInteger(result?.message_id)) {
@@ -829,13 +837,14 @@ export class TelegramBotClient {
    * Kept separate from sendText so a markup failure can be caught and degraded
    * to the plain-text flow by the caller without losing the text itself.
    */
-  async sendInteractionCard(target, { text, markup, replyToMessageId } = {}) {
+  async sendInteractionCard(target, { text, markup, replyToMessageId, beforeDispatch } = {}) {
     const result = await this.#api.sendMessage({
       chatId: target.chatId,
       text,
       replyToMessageId: replyToMessageId ?? target.replyToMessageId,
       messageThreadId: target.messageThreadId,
       replyMarkup: markup,
+      ...(beforeDispatch ? { beforeDispatch } : {}),
       signal: this.#signal,
     });
     const providerMessageIds = [];
@@ -852,7 +861,10 @@ export class TelegramBotClient {
         chatId: target.chatId,
         messageId: Number(providerMessageId),
         replyMarkup: markup,
-        signal: this.#signal,
+        // Shutdown aborts polling first. Allow a bounded final edit to remove
+        // a synced keyboard before the transport is destroyed.
+        signal: this.#signal?.aborted && markup?.inline_keyboard?.length === 0
+          ? AbortSignal.timeout(1_500) : this.#signal,
       });
     } catch (error) {
       // Clearing a keyboard that is already gone is the desired end state.
@@ -1030,6 +1042,15 @@ export class TelegramBotClient {
         error,
       );
     }
+  }
+
+  /** Delete one of the bot's own messages (used by the /tail "Hide" button). */
+  async deleteMessage(target, messageId) {
+    return this.#api.deleteMessage({
+      chatId: target.chatId,
+      messageId: Number(messageId),
+      signal: this.#signal,
+    });
   }
 
   async #sendRich(target, block) {
@@ -1601,6 +1622,23 @@ export class TelegramRuntime {
     }, options);
   }
 
+  async presentSessionSyncQuestion(target, interaction, options = {}) {
+    if (!this.#status.ready || !this.#bridge || options.signal?.aborted) return false;
+    // In a private chat the chat id is the only actor allowed to answer.
+    // Keep a private topic's thread in both the destination and the reply key.
+    const actor = target?.route?.chatId;
+    const chatId = Number(actor);
+    const thread = target?.route?.messageThreadId;
+    if (typeof actor !== 'string' || !TELEGRAM_USER_ID.test(actor) || !Number.isSafeInteger(chatId)
+      || (target.kind !== 'chat' && target.kind !== 'topic')
+      || (target.kind === 'topic' ? !Number.isSafeInteger(thread) || thread <= 0 : thread !== undefined)
+      || options.key !== `direct:${actor}${thread === undefined ? '' : `:${thread}`}`) return false;
+    return this.#bridge.presentSessionSyncQuestion(interaction, {
+      key: options.key, actor, validate: options.validate,
+      target: { chatId, ...(thread === undefined ? {} : { messageThreadId: thread }) },
+    }, options);
+  }
+
   async sendProactiveText(target, text, options = {}) {
     if (!this.#status.ready || !this.#bridge) {
       const error = new Error('Telegram bot is not connected');
@@ -1922,9 +1960,13 @@ export class TelegramRuntime {
           logger: this.#logger,
         });
         accepted = true;
+        // Pass the bot's steer/queue setting explicitly, matching DingTalk and
+        // Discord; the bridge would otherwise fall back to the same scoped
+        // harness getter, but an explicit value keeps the wiring visible.
+        const busyMessageMode = this.#harness.currentBusyMessageMode?.() ?? 'queue';
         // The bridge owns turn ordering; awaiting it here would park the
         // conversation behind a turn that waits for the user.
-        void this.#bridge.accept(message, { contextSnapshot }).catch((error) => {
+        void this.#bridge.accept(message, { contextSnapshot, busyMessageMode }).catch((error) => {
           if (signal.aborted) return;
           this.#logger.error?.(
             `[dsh-im:telegram] bot ${this.#config.botId} message handling failed:`,

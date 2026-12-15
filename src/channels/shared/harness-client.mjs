@@ -6,6 +6,7 @@ import { isAbsolute } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import { adoptRegisteredWorkspaceSession } from './harness-session-binding.mjs';
+import { guardAssistantText } from './assistant-text-guard.mjs';
 import { sameWorkspacePath } from './default-workspace.mjs';
 import {
   appendInboundFilesToPrompt,
@@ -25,6 +26,7 @@ import { t } from './i18n.mjs';
 import { watchHarnessMux } from './harness-mux.mjs';
 import { extractConnectionEvidence, messageDiagnosticError } from './connection-error.mjs';
 import { PromptFailureTracker } from './prompt-failure-tracker.mjs';
+import { allowsReplyContent, normalizeReplyContent } from './reply-content.mjs';
 import { isSessionLogCorrupt, isSessionNotFound } from './session-error.mjs';
 
 // Every channel plugin runs in the same Host process. Sharing ownership by
@@ -490,8 +492,10 @@ export class AssistantTextAccumulator {
   }
 
   get text() {
-    if (this.#steps.size === 0) return this.#legacyText;
-    return [...this.#steps.entries()]
+    // Inspect the assembled snapshot so a tag split across deltas cannot
+    // bypass the guard. Keep the raw parts for later canonical corrections.
+    if (this.#steps.size === 0) return guardAssistantText(this.#legacyText);
+    const text = [...this.#steps.entries()]
       .sort(([left], [right]) => left - right)
       .map(([, parts]) => [...parts.entries()]
         .sort(([left], [right]) => left - right)
@@ -500,6 +504,7 @@ export class AssistantTextAccumulator {
         .trim())
       .filter(Boolean)
       .join('\n\n');
+    return guardAssistantText(text);
   }
 }
 
@@ -517,6 +522,48 @@ export function accumulateFinalAssistantText(accumulator, event) {
     if (!text || content.some((part) => part?.type === 'tool-call')) accumulator.clear();
     else accumulator.setCanonical(event.data.step, text);
   }
+}
+
+/**
+ * The switch that owns a progress update. Text updates are the assistant's own
+ * prose, tool traffic is the step itself, and reasoning is the trace; anything
+ * else (turn boundaries) is always delivered because the consumer needs it to
+ * end the turn correctly.
+ */
+function replyContentKindOf(update) {
+  switch (update?.type) {
+    case 'tool':
+    case 'tool-result':
+    case 'status':
+      return 'tools';
+    case 'reasoning':
+      return 'thinking';
+    case 'assistant-message':
+    case 'text':
+      return 'narration';
+    default:
+      return null;
+  }
+}
+
+function allowsUpdate(replyContent, update) {
+  const kind = replyContentKindOf(update);
+  return kind === null || allowsReplyContent(replyContent, kind);
+}
+
+/**
+ * The updates a channel may forward for this batch.
+ *
+ * The bot's switches are applied before the `latest` reduction: a hidden
+ * update must not take the single slot and swallow an allowed update that
+ * arrived in the same poll.
+ */
+export function selectProgressUpdates(updates, { mode = 'latest', replyContent } = {}) {
+  const allowed = updates.filter((update) => allowsUpdate(replyContent, update));
+  if (mode === 'all' || mode === 'live') return allowed;
+  return allowed
+    .filter((update) => update.type !== 'assistant-message' && update.type !== 'reasoning')
+    .slice(-1);
 }
 
 function nonEmptyText(value) {
@@ -642,6 +689,7 @@ export class HarnessReplyTracker {
   #latestText = '';
   #finished = false;
   #reason = null;
+  #hasToolActivity = false;
   #toolNames = new Map();
   #lastToolName = null;
   #transientSeqs = new Set();
@@ -675,6 +723,10 @@ export class HarnessReplyTracker {
 
   get finalAnswer() {
     return this.#finalAssistantText ? this.#finalAssistantText.text : this.answer;
+  }
+
+  get hasToolActivity() {
+    return this.#hasToolActivity;
   }
 
   get reason() {
@@ -809,6 +861,15 @@ export class HarnessReplyTracker {
       }
       if (event.data?.turn !== this.#targetTurn) continue;
 
+      // Record work before progress filters can hide it. Some histories retain
+      // just the canonical call, its dispatch, or its result.
+      if (!this.#hasToolActivity) {
+        const content = event.type === 'assistant/message' && event.data.message?.content;
+        this.#hasToolActivity = event.type === 'tool/call' || event.type === 'tool/result'
+          || TOOL_DISPATCH_START_EVENT_TYPES.has(event.type)
+          || (Array.isArray(content) && content.some((part) => part?.type === 'tool-call'));
+      }
+
       if (this.#finalAssistantText) accumulateFinalAssistantText(this.#finalAssistantText, event);
 
       if (ASSISTANT_LIVE_CHUNK_EVENT_TYPES.has(event.type) && event.data?.chunk?.type === 'text-delta') {
@@ -829,7 +890,7 @@ export class HarnessReplyTracker {
           pushUpdate({
             type: 'assistant-message',
             step,
-            text,
+            text: guardAssistantText(text),
             ...(live ? { turn: this.#targetTurn } : {}),
           });
         }
@@ -939,14 +1000,23 @@ export class HarnessTransportError extends Error {
   }
 }
 
-/**
- * session.prompt 提交超时（30 秒窗口到期）只说明应答迟到，不代表提交失败：
- * 单进程 Host 忙碌时 prompt 往往已入队。这类错误需要先回查持久账本再定性。
- */
-function isPromptSubmitTimeout(error) {
+// The Host can enqueue the prompt and then fail to return its receipt (#669).
+// Explicit rejections (permissions, invalid input, model, etc.) stay on their
+// existing paths. Never retry the write to resolve an ambiguous submission.
+function isUncertainSessionRpc(error, method) {
+  if (error?.method !== method) return false;
+  if (error instanceof HarnessRpcError) {
+    // Older Hosts can also wrap exceptions thrown after agent.followup()
+    // as "prompt rejected". Other agent-busy errors are explicit refusals.
+    if (error.code === 'session/agent-busy') {
+      return method === 'session.prompt' && /^session\.prompt: prompt rejected(?::|$)/u.test(error.message);
+    }
+    return ['internal', 'gateway/internal', 'gateway/result-invalid'].includes(error.code)
+      && !isSessionLogCorrupt(error);
+  }
   return error instanceof HarnessTransportError
-    && error.code === 'harness-timeout'
-    && error.method === 'session.prompt';
+    && (['harness-timeout', 'harness-connect-failed', 'harness-response-invalid'].includes(error.code)
+      || (error.code === 'harness-http-failed' && error.status >= 500));
 }
 
 export class HarnessHealthError extends Error {
@@ -1232,6 +1302,33 @@ export class HarnessClient {
     return workspaceEntries(await this.rpc('workspace.list', {}, 30_000, options));
   }
 
+  /**
+   * Hide one known Session from the Workspace grouping surfaces. Archiving is a
+   * Harness capability: this only carries the request, so an older Host that
+   * does not expose it fails loudly instead of silently doing nothing.
+   *
+   * @param {string} sessionId - Session to archive.
+   * @param {object} [options] - `stopActivity` lets the Host stop running work.
+   */
+  async archiveWorkspaceSession(sessionId, options = {}) {
+    const { stopActivity = false, ...rpcOptions } = options;
+    await this.ensureRunning(rpcOptions);
+    const value = await this.rpc('workspace.archiveSession', {
+      sessionId,
+      ...(stopActivity === true ? { stopActivity: true } : {}),
+    }, 30_000, rpcOptions);
+    if (value === null || typeof value !== 'object') {
+      throw new Error('Harness returned an invalid response for workspace.archiveSession');
+    }
+    const archivedSessionIds = value.archivedSessionIds;
+    if (archivedSessionIds !== undefined
+      && (!Array.isArray(archivedSessionIds)
+        || archivedSessionIds.some((id) => typeof id !== 'string' || !id))) {
+      throw new Error('Harness returned invalid archived ids for workspace.archiveSession');
+    }
+    return { archivedSessionIds: archivedSessionIds ?? null };
+  }
+
   async listWorkspaceSessions(workspacePath, options = {}) {
     await this.ensureRunning(options);
     const workspaceList = await this.rpc('workspace.list', {}, 30_000, options);
@@ -1436,6 +1533,31 @@ export class HarnessClient {
     return this.rpc('session.rename', { sessionId, title }, 30_000, options);
   }
 
+  /**
+   * Branch a Session at the latest completed turn (or atSeq when given). The
+   * Host answers with the child session id; a Session with no completed turn is
+   * reported as fork-unavailable. Throws harness-api-not-found when the Host
+   * has no session.fork primitive.
+   */
+  async forkSession(sessionId, options = {}) {
+    if (typeof sessionId !== 'string' || !sessionId) throw new TypeError('sessionId is required');
+    const { atSeq, timeoutMs = 30_000, ...rpcOptions } = options;
+    return this.rpc('session.fork', {
+      sessionId,
+      ...(atSeq === undefined ? {} : { atSeq }),
+    }, timeoutMs, rpcOptions);
+  }
+
+  /**
+   * Whether the connected Host can fork sessions. With the host-api transport
+   * this is the facade's sessions.fork member; the http transport reaches the
+   * Host endpoint directly, so a missing member here is not observable.
+   */
+  supportsSessionFork() {
+    if (this.#apiProxy) return typeof this.#apiProxy?.sessions?.fork === 'function';
+    return true;
+  }
+
   async executeCommand(sessionId, line, options = {}) {
     if (typeof sessionId !== 'string' || !sessionId) throw new TypeError('sessionId is required');
     if (typeof line !== 'string' || !line) throw new TypeError('command line is required');
@@ -1505,44 +1627,40 @@ export class HarnessClient {
     }
   }
 
-  /**
-   * 提交超时后的入库确认：session.history 是持久账本，按 promptRpcId 找回我们的
-   * 持久化痕迹（已执行的 user/message，或已入队待执行的 agent/inbox/spliced
-   * 回执）即视为提交已成功，让 ask() 继续等回复而不是误报失败。
-   * 确认探测自身的失败一律吞掉——它们不能掩盖或改变原始提交超时的定性；
-   * 唯独取消例外：取消原因必须优先于超时透出。
-   */
+  // Only a durable receipt for this exact input establishes acceptance. Keep
+  // the confirming page: it may already contain the entire completed turn.
   async #confirmPromptSubmit(sessionId, promptRpcId, { signal } = {}) {
+    // Share one normal history RPC budget across probes. A large Session may
+    // need most of it for one read, and a stalled Host cannot cost five times it.
+    const deadline = performance.now() + 30_000;
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      if (signal?.aborted) return false;
+      if (attempt) {
+        if (performance.now() + 2_000 >= deadline) break;
+        await sleep(2_000, signal);
+      }
+      signal?.throwIfAborted();
+      const remaining = Math.ceil(deadline - performance.now());
+      if (remaining <= 0) break;
       try {
-        const history = await this.#sessionRpc('session.history', {
+        const history = await this.rpc('session.history', {
           sessionId,
           maxMessages: 50,
-        }, 30_000, { signal });
+        }, remaining, { signal });
+        signal?.throwIfAborted();
         const confirmed = (history?.events ?? []).some((entry) => {
           const event = entry?.event ?? entry;
-          if (event?.type === 'user/message') {
-            return event?.data?.source?.rpcId === promptRpcId;
-          }
-          // queue 模式下消息可能已持久入队但尚未产生 user/message：
-          // agent/inbox/spliced 的 inserted[].source.rpcId 就是入队回执。
-          if (event?.type === 'agent/inbox/spliced') {
-            return (event?.data?.inserted ?? [])
-              .some((message) => message?.source?.rpcId === promptRpcId);
-          }
-          return false;
+          if (event?.type === 'user/message') return event.data?.source?.rpcId === promptRpcId;
+          return event?.type === 'agent/inbox/spliced'
+            && Array.isArray(event.data?.inserted)
+            && event.data.inserted.some((message) => message?.source?.rpcId === promptRpcId);
         });
-        if (confirmed) return true;
-      } catch (probeError) {
-        // 取消优先于超时定性：最后一次探测期间被取消时，循环后面没有
-        // sleep 再检查 abort，必须在这里把取消原因抛出，不能被超时覆盖。
-        if (signal?.aborted) throw signal.reason ?? probeError;
-        // 其余账本探测失败不改变定性：本轮未确认，继续轮询或最终按原超时上报。
+        if (confirmed) return history;
+      } catch {
+        // An unavailable ledger must not replace the original submission error.
+        signal?.throwIfAborted();
       }
-      if (attempt < 4) await sleep(2_000, signal);
     }
-    return false;
+    return null;
   }
 
   async isSessionArchived(sessionId, options = {}) {
@@ -1978,6 +2096,9 @@ export class HarnessClient {
     // Reasoning updates only exist for consumers that opt in (thinking-trace
     // mode); default ask() consumers keep the pre-thinking-traces stream.
     const reasoning = options.reasoning === true;
+    // Per-bot content switches: a bot may hide the assistant's process prose,
+    // its tool traffic or the reasoning trace while still receiving the answer.
+    const replyContent = normalizeReplyContent(options.replyContent);
     const onArtifact = typeof options.onArtifact === 'function' ? options.onArtifact : null;
     const onInteraction = typeof options.onInteraction === 'function'
       ? options.onInteraction
@@ -2001,7 +2122,12 @@ export class HarnessClient {
     diagnostic.promptRpcId = promptRpcId;
     const releasePromptInputOrigin = registerImInputOrigin(this.#interactionRegistry, promptRpcId);
     const tracker = new HarnessReplyTracker({
-      promptRpcId, afterSeq: baselineSeq, reasoning, finalAnswerOnly: options.finalAnswerOnly,
+      promptRpcId,
+      afterSeq: baselineSeq,
+      reasoning,
+      // Hiding the assistant's process prose also means the delivered answer
+      // must not carry it: keep only the text after the last tool call.
+      finalAnswerOnly: options.finalAnswerOnly === true || replyContent.narration === false,
     });
     let checkedBlockedSeq = baselineSeq;
     let lastProgressAt = Date.now();
@@ -2016,11 +2142,10 @@ export class HarnessClient {
       lastPollSeq = tracker.lastSeq;
       if (seqAdvanced) lastProgressAt = Date.now();
       if (!onUpdate) return progressTail;
-      const visibleUpdates = progressMode === 'all' || progressMode === 'live'
-        ? updates
-        : updates
-            .filter((update) => update.type !== 'assistant-message' && update.type !== 'reasoning')
-            .slice(-1);
+      const visibleUpdates = selectProgressUpdates(updates, {
+        mode: progressMode,
+        replyContent,
+      });
       for (const update of visibleUpdates) {
         progressTail = progressTail
           .then(() => onUpdate(update))
@@ -2074,6 +2199,7 @@ export class HarnessClient {
     let deliveredArtifactCount = 0;
     let artifactHandoffError = null;
     const stagedBatches = options.handoffResources?.stagedBatches ?? [];
+    let confirmedHistory = null;
     let promptAccepted = Boolean(transferredPromptRpcId);
     let turnFinished = false;
     let handedOff = false;
@@ -2083,6 +2209,9 @@ export class HarnessClient {
         return deliveredArtifactCount;
       }
       artifactsDelivered = true;
+      // Files the host `present` tool recorded live on the Session, not in the
+      // registry: adopt them before claiming, or they are dropped silently.
+      await outboundArtifactRegistry.adoptionsSettled(sessionId, tracker.turn);
       const artifacts = outboundArtifactRegistry.take(sessionId, tracker.turn, { signal });
       for (const artifact of artifacts) {
         try {
@@ -2179,38 +2308,27 @@ export class HarnessClient {
           throw new TypeError('Harness prompt content is required');
         }
         const timeZoneFields = clientTimeZoneFields();
-        const sendPrompt = (promptContent) => {
+        const submitPrompt = async (promptContent) => {
           diagnostic.stage = 'prompt.submit';
           diagnostic.submissionState = 'unknown';
-          return this.#sessionRpc('session.prompt', {
-            sessionId,
-            mode: 'queue',
-            content: promptContent,
-            ...timeZoneFields,
-          }, 30_000, { rpcId: promptRpcId, signal });
-        };
-        // 30 秒提交窗口到期只说明 Host 忙到没来得及应答，prompt 可能早已入队。
-        // 先按 promptRpcId 回查持久账本，确认入库就继续等回复；确认不到才把
-        // 原始超时错误向上抛，由文案层标注「提交请求超时、是否送达未知」。
-        const submitPrompt = async (promptContent) => {
           try {
-            await sendPrompt(promptContent);
+            await this.#sessionRpc('session.prompt', {
+              sessionId,
+              mode: 'queue',
+              content: promptContent,
+              ...timeZoneFields,
+            }, 30_000, { rpcId: promptRpcId, signal });
+            return null;
           } catch (error) {
-            if (!isPromptSubmitTimeout(error) || signal?.aborted) throw error;
-            let confirmed = false;
-            try {
-              confirmed = await this.#confirmPromptSubmit(sessionId, promptRpcId, { signal });
-            } catch (confirmError) {
-              // 确认途中被取消时恢复调用方的取消语义（与图片暂存路径一致）。
-              if (signal?.aborted) throw signal.reason ?? confirmError;
-              throw error;
-            }
-            if (!confirmed) throw error;
-            diagnostic.submissionState = 'accepted';
+            signal?.throwIfAborted();
+            if (!isUncertainSessionRpc(error, 'session.prompt')) throw error;
+            const history = await this.#confirmPromptSubmit(sessionId, promptRpcId, { signal });
+            if (!history) throw error;
+            return history;
           }
         };
         try {
-          await submitPrompt(content);
+          confirmedHistory = await submitPrompt(content);
         } catch (error) {
           // The Host refuses image blocks for a non-vision model before any
           // durable user message exists. Re-deliver the same bytes the way
@@ -2245,7 +2363,7 @@ export class HarnessClient {
             ...contentWithoutImages(baseContent),
             { type: 'text', text: t(isModelImageRejection(error) ? IMAGE_FILE_FALLBACK_PROMPT : IMAGE_HOST_LIMIT_FALLBACK_PROMPT) },
           ], { files: stagedBatches.flatMap((batch) => batch?.files ?? []) });
-          await submitPrompt(fallbackPrompt);
+          confirmedHistory = await submitPrompt(fallbackPrompt);
         }
       }
       promptAccepted = true;
@@ -2258,10 +2376,25 @@ export class HarnessClient {
         // confirm the Session is still running before renewing the wait.
         // Interaction ownership is intentionally not a liveness signal: it stays
         // active until turn/end and can therefore outlive a stalled turn.
+        let failedReads = 0;
         while (true) {
-          await sleep(300, signal);
+          if (!confirmedHistory) await sleep(300, signal);
+          signal?.throwIfAborted();
           options.assertCurrent?.();
-          const history = await this.#replyHistory(sessionId, tracker.lastSeq, Boolean(transferredPromptRpcId), signal);
+          let history;
+          try {
+            history = confirmedHistory
+              ?? await this.#replyHistory(sessionId, tracker.lastSeq, Boolean(transferredPromptRpcId), signal);
+            confirmedHistory = null;
+            failedReads = 0;
+          } catch (error) {
+            // Keep the durable cursor on a transient error. Retry only the read.
+            signal?.throwIfAborted();
+            failedReads += 1;
+            if (failedReads >= 3 || ownership?.stopRequested
+              || !isUncertainSessionRpc(error, 'session.history')) throw error;
+            continue;
+          }
           options.assertCurrent?.();
           const wasActive = ownership?.active === true;
           if (ownership) {
@@ -2288,12 +2421,11 @@ export class HarnessClient {
             if (artifactCount > 0) return '';
             if (ownership?.stopRequested) throw turnStoppedError();
             if (artifactHandoffError) throw artifactHandoffError;
-            // A completed turn can do all its work through tools without text.
-            // Missing end reasons retain the existing empty-reply failure.
-            if (tracker.reason != null && harnessTurnSucceeded(tracker.reason)) {
-              return t('本轮处理已结束，没有文本回复。');
-            }
-            throw harnessTurnError(tracker.reason);
+            if (tracker.reason == null) throw harnessTurnError(tracker.reason);
+            // A tool-only turn may already have had side effects. A completed
+            // reasoning-only turn is empty. Neither is safe to resubmit here.
+            if (tracker.hasToolActivity) return t('本轮处理已结束，没有文本回复。');
+            throw new HarnessTurnError('model-empty-response', { reason: tracker.reason });
           }
 
           if (tracker.turn === null && !ownership?.stopRequested) {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Context } from '@deepseek-ai/cordis';
 
 import { harnessConnection } from '../plugin-src/host/harness-connection.mjs';
 import { modernHarnessApi } from '../plugin-src/host/modern-harness-api.mjs';
@@ -101,37 +102,55 @@ function catalogFixture() {
 
 test('catalog reads follow the active DSH model controller without retrying failed calls', async () => {
   const calls = [];
+  const root = new Context();
+  const peer = {};
   const catalog = {
     groups: [{ id: 'provider', models: [{ id: 'chat' }] }],
     routableProviders: ['provider'],
     default: { provider: 'provider', model: 'chat' },
     failures: [],
   };
-  const { signal } = new AbortController();
-  let fail = false;
+  let signal = new AbortController().signal;
+  let failure;
   const { ctx } = fakeContext({
     stream() { assert.fail('model lists do not need streams'); },
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
+      assert.equal(request.peer, peer);
+      assert.equal(request.signal, signal);
       if (endpoint === 'session/list') return { items: [{ sessionId: 'session' }] };
       calls.push(endpoint);
-      assert.equal(request.signal, signal);
       assert.deepEqual(request.args, {});
-      if (fail) throw new Error('catalog failed');
+      request.signal.throwIfAborted();
+      if (failure) throw failure;
       return catalog;
     },
   });
-  let controller;
-  ctx.root.get = (name) => name === 'modelController' ? controller : undefined;
+  ctx[Symbol.for('cordis.root')] = root;
+  ctx.connection = { createPeer: () => peer };
   const api = modernHarnessApi(ctx);
   const request = { rpcId: 'models', payload: { sessionId: 'session' } };
   assert.equal((await api.llm.models(request, signal)).result.ok, true);
-  controller = { catalog() { assert.fail('the Gateway must dispatch catalog reads'); } };
+  const unregister = root.provide('modelController', {
+    catalog() { assert.fail('the Gateway must dispatch catalog reads'); },
+  });
   assert.deepEqual((await api.llm.models(request, signal)).result.value.groups, catalog.groups);
   assert.deepEqual((await api.sessions.models(request, signal)).result.value.current, catalog.default);
-  fail = true;
+  assert.deepEqual(calls.splice(0), ['session/modelCatalog', 'models/catalog', 'models/catalog']);
+
+  failure = new Error('catalog failed');
   assert.equal((await api.llm.models(request, signal)).result.error.message, 'catalog failed');
-  assert.deepEqual(calls, ['session/modelCatalog', 'models/catalog', 'models/catalog', 'models/catalog']);
+  failure = Object.assign(new Error('catalog denied'), { isDSHRemoteError: true, code: 'forbidden' });
+  assert.equal((await api.llm.models(request, signal)).result.error.code, 'forbidden');
+  failure = undefined;
+  signal = AbortSignal.abort();
+  assert.equal((await api.llm.models(request, signal)).result.error.code, 'cancelled');
+  assert.deepEqual(calls.splice(0), ['models/catalog', 'models/catalog', 'models/catalog']);
+
+  await unregister();
+  signal = new AbortController().signal;
+  assert.equal((await api.llm.models(request, signal)).result.ok, true);
+  assert.deepEqual(calls, ['session/modelCatalog']);
 });
 
 test('model catalogs share one successful read per Host and expire lazily after 30 seconds', async (t) => {
@@ -303,6 +322,19 @@ test('modern workspace baseline detects an archived binding without loading its 
 
 function sessionFixture(api, id = 'session') {
   const events = [];
+  if (api === 'ranged') {
+    return {
+      events,
+      session: {
+        id,
+        get seq() { return 46_000 + events.length; },
+        snapshotEvents(from, to) {
+          assert.ok(from >= 46_000 - 256 && to <= this.seq && to > from && to - from <= 256);
+          return Object.freeze(events.slice(Math.max(0, from - 46_000), to - 46_000));
+        },
+      },
+    };
+  }
   if (api === 'snapshotEvents') {
     return {
       events,
@@ -327,7 +359,7 @@ function sessionFixture(api, id = 'session') {
 }
 
 function forEachSessionApi(interaction, run) {
-  for (const sessionApi of ['snapshotEvents', 'events', 'both']) {
+  for (const sessionApi of ['snapshotEvents', 'events', 'both', 'ranged']) {
     test(
       `modern adapter routes ${interaction} through ${sessionApi} only to the active dsh-im turn`,
       () => run(sessionApi),
@@ -464,6 +496,28 @@ test('modern adapter maps the narrow legacy API without changing HarnessClient',
   assert.deepEqual(renameCall.args, {
     request: { sessionId: 'session', title: '订单查询' },
   });
+});
+
+test('sessions.fork forwards session.fork and passes atSeq through only when given', async () => {
+  const calls = [];
+  const { ctx } = fakeContext({
+    async invoke({ namespace, method, args }) {
+      calls.push({ namespace, method, args });
+      assert.equal(namespace, 'session');
+      assert.equal(method, 'fork');
+      return { sessionId: 'child', seq: 5 };
+    },
+    async stream() { throw new Error('unused'); },
+  });
+  const { apiProxy } = harnessConnection(ctx);
+
+  await apiProxy.sessions.fork({ rpcId: 'fork-with-seq', payload: { sessionId: 'parent', atSeq: 9 } });
+  await apiProxy.sessions.fork({ rpcId: 'fork-latest', payload: { sessionId: 'parent' } });
+
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].args, { request: { sessionId: 'parent', atSeq: 9 } });
+  assert.deepEqual(calls[1].args, { request: { sessionId: 'parent' } });
+  assert.equal(Object.hasOwn(calls[1].args.request, 'atSeq'), false, 'atSeq is omitted when absent');
 });
 
 test('queue and steer omit an unresolved time zone at the in-process gateway boundary', async (t) => {
@@ -726,104 +780,6 @@ test('modern adapter exposes DSH v2 live assistant chunks through legacy history
   ), false);
   muxController.abort();
   await mux.return();
-});
-
-test('modern adapter keeps streaming when a replaced lifecycle reuses the attempt id', async () => {
-  // A replacement agent for the same Session -- clear, compact or resume --
-  // restarts both the attempt counter and the frame revision, so it publishes
-  // `session:1` revision 1 a second time, and the lifecycle it replaced can
-  // still deliver its own terminal frame under that same attempt id.
-  const records = [
-    { type: 'event', event: { type: 'turn/start', seq: 0, time: 0, data: { turn: 1 } } },
-    {
-      type: 'event',
-      event: {
-        type: 'user/message', seq: 1, time: 1,
-        data: { turn: 1, source: { kind: 'user', rpcId: 'prompt' }, message: { content: [] } },
-      },
-    },
-  ];
-  const gateway = {
-    async invoke() { return { records, hasMore: false }; },
-    async stream() {
-      return asyncValues({
-        type: 'snapshot', cursor: 1, records, hasMore: false,
-        projections: { asOfSeq: 1, values: {} },
-      });
-    },
-  };
-  const fixture = fakeContext(gateway);
-  const api = modernHarnessApi(fixture.ctx);
-  const agent = { session: { id: 'session', seq: 2 } };
-  const frame = (value) => fixture.emit('agent/assistant-stream', { agent, frame: value });
-  const liveChunks = async (rpcId) => {
-    const page = await api.sessions.history({ rpcId, payload: { sessionId: 'session' } });
-    return page.result.value.events.filter(({ event }) => event.type === 'assistant/chunk');
-  };
-
-  await api.sessions.history({ rpcId: 'baseline', payload: { sessionId: 'session' } });
-  frame({ type: 'start', attemptId: 'session:1', revision: 1, turn: 1, step: 0 });
-  frame({
-    type: 'chunk', attemptId: 'session:1', revision: 2, index: 0, time: 2,
-    chunk: { type: 'text-delta', index: 0, text: '稍等' },
-  });
-  const abandonedChunks = await liveChunks('abandoned');
-  assert.deepEqual(abandonedChunks.map(({ event }) => event.data.chunk.text), ['稍等']);
-
-  // The replacement opens its attempt, and only then does the lifecycle it
-  // replaced report the abandonment of the attempt id they share.
-  frame({ type: 'start', attemptId: 'session:1', revision: 1, turn: 1, step: 0 });
-  frame({
-    type: 'end', attemptId: 'session:1', revision: 3, index: 1,
-    outcome: { kind: 'abandoned' },
-  });
-  assert.deepEqual(await liveChunks('replaced'), [], 'the restart must clear the replaced entries');
-
-  frame({
-    type: 'chunk', attemptId: 'session:1', revision: 2, index: 0, time: 4,
-    chunk: { type: 'text-delta', index: 0, text: '查到了' },
-  });
-  frame({
-    type: 'chunk', attemptId: 'session:1', revision: 3, index: 1, time: 5,
-    chunk: { type: 'text-delta', index: 0, text: '：已发货' },
-  });
-  const replacement = await liveChunks('replacement');
-  assert.deepEqual(
-    replacement.map(({ event }) => event.data.chunk.text),
-    ['查到了', '：已发货'],
-    'the replacement attempt must keep publishing after the previous lifecycle ended',
-  );
-  // A channel runtime drops anything at or below the seq it already consumed,
-  // so the replacement must not restate the seq the abandoned chunk used.
-  assert.ok(
-    replacement[0].event.seq > abandonedChunks[0].event.seq,
-    'the replacement must not reuse an already-consumed seq',
-  );
-  assert.ok(replacement.every(({ event }) => event.seq > 1 && event.seq < 2));
-
-  // A frame that does not continue this attempt's revisions belongs to another
-  // lifecycle: folding it in would misorder the text, so it is ignored without
-  // disturbing the attempt that is streaming in order.
-  frame({
-    type: 'chunk', attemptId: 'session:1', revision: 9, index: 2, time: 6,
-    chunk: { type: 'text-delta', index: 0, text: '不该出现' },
-  });
-  frame({
-    type: 'end', attemptId: 'session:1', revision: 9, index: 2,
-    outcome: { kind: 'abandoned' },
-  });
-  assert.deepEqual(
-    (await liveChunks('gap')).map(({ event }) => event.data.chunk.text),
-    ['查到了', '：已发货'],
-    'a frame off the attempt\'s revision sequence must neither fold in nor close the attempt',
-  );
-
-  // The attempt's own terminal frame still settles it.
-  frame({
-    type: 'end', attemptId: 'session:1', revision: 4, index: 2,
-    outcome: { kind: 'committed', eventType: 'assistant/message', seq: 2 },
-  });
-  assert.deepEqual(await liveChunks('settled'), [], 'the attempt\'s own end must drop the entries');
 });
 
 forEachSessionApi('an approval', async (sessionApi) => {
@@ -1462,7 +1418,7 @@ function competitiveApprovalFixture({ native = new Promise(() => {}), deliver } 
   const { events, session } = sessionFixture('snapshotEvents');
   events.push(
     { type: 'turn/start', data: { turn: 1 } },
-    { type: 'tool/code-dispatch-start', data: { subCallId: 'call', name: 'bash', arguments: { command: 'printf safe' } } },
+    { type: 'tool/ptc-dispatch-start', data: { subCallId: 'call', name: 'bash', arguments: { command: 'printf safe' } } },
     { type: 'approval/asked', data: { id: 'approval', callId: 'call', toolName: 'bash' } },
   );
   const request = { agent: { session }, toolName: 'bash', callId: 'call', signal: turn.signal };

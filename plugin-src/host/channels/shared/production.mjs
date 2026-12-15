@@ -23,6 +23,10 @@ import { prepareBotWorkspace } from '../../../../src/channels/shared/default-wor
 import { listAgentPresetCatalog } from '../../../../src/channels/shared/agent-preset.mjs';
 import { listModelCatalog } from '../../../../src/channels/shared/model-setting.mjs';
 import {
+  SHARED_COMMAND_CATALOG,
+  availableCommandCatalog,
+} from '../../../../src/channels/shared/command-catalog.mjs';
+import {
   createDeliveryAdapter,
   supportsDeliveryChannel,
 } from '../../delivery-adapter.mjs';
@@ -64,6 +68,11 @@ export async function createTokenProductionController(ctx, config, internals, de
     // Telegram is the only token channel with a legacy access model. Other
     // current token channels preserve their fully-open baseline.
     : (bot) => initialAccessPolicyFor(channel === 'telegram' ? 'telegram' : 'discord', bot);
+  // Startup must retain the channel's migration/recovery seed for configured bots.
+  // Only a workspace first created after startup uses the onboarding default.
+  const newBotAccessPolicy = typeof definitions.newBotAccessPolicyForBot === 'function'
+    ? definitions.newBotAccessPolicyForBot
+    : seedAccessPolicy;
   const logger = typeof ctx.logger === 'function'
     ? ctx.logger(`dsh-im:${channel}`) : (ctx.logger ?? console);
   const agentPresetCatalog = () => listAgentPresetCatalog(ctx);
@@ -90,7 +99,7 @@ export async function createTokenProductionController(ctx, config, internals, de
   // repeat: ensure() only seeds the policy when the bot has none yet.
   const ensureWorkspace = (botId, botConfig) => workspaces.ensure(botId, {
     defaultAgentPreset: config.agentPreset,
-    initialAccessPolicy: seedAccessPolicy(botConfig),
+    initialAccessPolicy: newBotAccessPolicy(botConfig),
   });
   const stateStores = new Map();
   const statePath = (botId) => resolve(paths.bots, botId, 'state.json');
@@ -208,6 +217,10 @@ export async function createTokenProductionController(ctx, config, internals, de
         ...(typeof createTransport === 'function' ? { createTransport } : {}),
         harness: workspaceScope.harness,
         state: workspaceScope.state,
+        // Hide /fork when the host facade cannot actually branch a session.
+        commandCatalog: availableCommandCatalog(SHARED_COMMAND_CATALOG, {
+          supportsFork: harness.supportsSessionFork?.(),
+        }),
         groupHistory: internals.groupHistory ?? (['telegram', 'discord'].includes(channel) ? getGroupHistoryStore(ctx, config) : undefined),
         // A transport that carries voice notes composes its own transcriber
         // from Host services; without one voice messages stay textless.

@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 
 import { createDeferredDeliveryCoordinator, deferredOutcomeText } from './deferred-delivery-coordinator.mjs';
 import { t } from './i18n.mjs';
-import { commandHelpLines } from './command-catalog.mjs';
+import { availableCommandCatalog, commandHelpLines, SHARED_COMMAND_CATALOG } from './command-catalog.mjs';
 import {
   COMMAND_PERMISSION_DENIED_MESSAGE,
   evaluateInboundAccess,
@@ -13,10 +13,11 @@ import {
   captureContextEnhancementSource,
   enhanceContextContent,
 } from './context-enhancement.mjs';
-import { runWorkspaceCommand, workspaceSwitchFailureText } from './workspace-command.mjs';
+import { isWorkspaceCommand, runWorkspaceCommand, workspaceSwitchFailureText } from './workspace-command.mjs';
 import { runStatusCommand } from './status-command.mjs';
 import { runCompactCommand } from './compact-command.mjs';
 import { isClearCommand, runClearCommand } from './clear-command.mjs';
+import { isResetCommand, runResetCommand } from './reset-command.mjs';
 import { isHistoryCommand, runHistoryCommand } from './history-command.mjs';
 import {
   isControlCommand,
@@ -54,6 +55,7 @@ import {
 import {
   harnessAnswerForQuestion,
   harnessQuestionText,
+  trackSyncedQuestion,
   validHarnessQuestion,
 } from './harness-question.mjs';
 import { deliverOutboundArtifacts } from './semantic/artifact-delivery.mjs';
@@ -75,8 +77,18 @@ import {
   setLastMessageFailure,
 } from './message-failure.mjs';
 import { logDeliveryFailure } from './delivery-failure-log.mjs';
+import { appendFailureLog } from './failure-log-file.mjs';
 import { beginStatusReaction } from './status-reaction.mjs';
-import { startNewConversation } from './new-command.mjs';
+import { startNewConversation, isNewCommand, newCommandTitle } from './new-command.mjs';
+import {
+  isSessionNavCommand,
+  runSessionNavCommand,
+} from './session-nav-command.mjs';
+import {
+  documentSendSupported,
+  buttonPreviewSupported,
+} from './channel-capabilities.mjs';
+import { createActionNonce } from './action-card.mjs';
 
 /** Cap and TTL for the in-memory workspace-picker snapshots behind button presses. */
 const MAX_WORKSPACE_CARDS = 50;
@@ -183,6 +195,10 @@ function pendingMessageId(key, messageId) {
 
 const PENDING_RESTART_NOTICE = '排队中的消息在服务重启时被中断。为避免重复执行，未自动重放；如果该消息尚未处理，请重新发送。';
 
+// Callback namespace for the /tail preview "Hide" button: the payload is the
+// nonce of the preview message the bot must delete when pressed.
+const TAIL_HIDE_CALLBACK_PREFIX = 'tailhide|';
+
 export class TextHarnessBridge {
   #descriptor;
   #bot;
@@ -215,6 +231,9 @@ export class TextHarnessBridge {
   #workspaceCards = new Map();
   // Conversation key → the one picker card that is still authoritative there.
   #workspaceCardKeys = new Map();
+  // /tail preview messages by nonce, so the "Hide" press can delete the bot's
+  // own preview message. Keyed by nonce → { target, providerMessageId }.
+  #tailPreviewMessages = new Map();
   // Optional channel-supplied approval card controller (see HarnessApprovalQueue's
   // render hook). Null keeps every channel's existing plain-text approval flow.
   #approvalCard;
@@ -345,17 +364,16 @@ export class TextHarnessBridge {
       if (!decision.allowed) {
         this.#status.messagesRejected += 1;
         this.#status.lastRejectedAt = new Date().toISOString();
-        // Mark policy denials so a webhook replay cannot repeat local work or
-        // a command-permission notice.
+        // The event stays denied even when the channel offers setup guidance.
+        const commandDenied = decision.reason === 'command-not-allowed';
+        let reply = null;
+        if (commandDenied) {
+          reply = t(COMMAND_PERMISSION_DENIED_MESSAGE);
+        } else if (kind === 'direct' && decision.emptyAllowlist === true) {
+          reply = this.#descriptor.emptyDirectAllowlistReply?.(senderId);
+        }
         this.#acceptedMessageIds.set(messageId, null);
-        return this.#finishLocalMessage(
-          normalized,
-          messageId,
-          decision.reason === 'command-not-allowed'
-            ? t(COMMAND_PERMISSION_DENIED_MESSAGE)
-            : null,
-          { recordReceived: decision.reason === 'command-not-allowed' },
-        );
+        return this.#finishLocalMessage(normalized, messageId, reply, { recordReceived: commandDenied });
       }
     }
     this.#acceptedMessageIds.set(messageId, contextSnapshot === undefined
@@ -459,6 +477,7 @@ export class TextHarnessBridge {
     const collectingBatch = normalized.kind === 'direct'
       && this.#batches.status(key).phase === 'collecting';
     const commandRunner = collectingBatch ? null : isClearCommand(text) ? runClearCommand
+      : isResetCommand(text) ? runResetCommand
       : isHistoryCommand(text) ? runHistoryCommand
       : hasInboundFiles(normalized) ? null : isControlCommand(text)
       ? runControlCommand
@@ -541,6 +560,23 @@ export class TextHarnessBridge {
     }
     if (pending && pending.actor !== senderId) {
       return this.#enqueueMessage(normalized, messageId, senderId, key);
+    }
+    // A Host question does not own this chat's turn queue. Let the usual
+    // command path commit a binding change; only a successful unbind retires
+    // the old offer. Never submit "/new" or "/session …" as a custom answer.
+    if (pending?.sync && !hasInboundImages(normalized) && !hasInboundFiles(normalized)
+      && (isNewCommand(text) || isWorkspaceCommand(text) || isSessionNavCommand(text))) {
+      if (!evaluateInboundAccess(this.#accessPolicy, {
+        conversationType: normalized.kind, senderIds: [senderId], text, isCommand: true,
+      }).allowed) {
+        return this.#finishLocalMessage(normalized, messageId, t(COMMAND_PERMISSION_DENIED_MESSAGE));
+      }
+      return this.#enqueueMessage(normalized, messageId, senderId, key);
+    }
+    if (pending?.sync && pending.callbackClaimed) {
+      // A button already claimed this question before its Telegram acknowledgement.
+      this.#acceptedMessageIds.delete(messageId);
+      return this.#discardResolvedInteractionReply(normalized, messageId);
     }
     if (pending?.submitting || pending?.claimedReplyMessageId) {
       return this.#enqueueMessage(normalized, messageId, senderId, key);
@@ -769,10 +805,15 @@ export class TextHarnessBridge {
       message.statusReaction?.error();
       this.#status.lastError = error?.message ?? String(error);
       const failure = setLastMessageFailure(this.#status, error);
+      const diagnostic = messageFailureDiagnostic(error, failure);
       this.#logger.error?.(
         `[dsh-im:${this.#descriptor.key}] failed to process a batch input message [${failure.referenceId}]:`,
-        messageFailureDiagnostic(error, failure),
+        diagnostic,
       );
+      appendFailureLog(failure, {
+        channel: this.#descriptor.key,
+        details: diagnostic.details ?? null,
+      });
     }).finally(() => {
       this.#acceptedMessageIds.delete(messageId);
       this.#commandTasks.delete(task);
@@ -1097,6 +1138,7 @@ export class TextHarnessBridge {
     const text = controlTextOf(message);
     const batchSubmission = message.batchSubmission;
     let stream = null;
+    let streamFinished = false;
     let semanticStream = false;
     // Thinking streams accept the same delivery-block contract as semantic
     // streams: finish() must receive { text, format } so a markdown answer
@@ -1131,7 +1173,9 @@ export class TextHarnessBridge {
           t('{label}机器人已连接 DeepSeek Harness。', { label: this.#descriptor.label }),
           '',
           t('直接发送文字、图片或文件即可继续当前会话。'),
-          ...commandHelpLines(this.#descriptor.key),
+          ...commandHelpLines(this.#descriptor.key, availableCommandCatalog(SHARED_COMMAND_CATALOG, {
+            supportsFork: this.#harness.supportsSessionFork?.() ?? true,
+          })),
         ].join('\n'));
         return;
       }
@@ -1158,8 +1202,13 @@ export class TextHarnessBridge {
         }
         return;
       }
-      if (!hasImages && !hasFiles && command === '/new') {
-        const receipt = await startNewConversation({ state: this.#state, harness: this.#harness, key: conversationKey });
+      if (!hasImages && !hasFiles && isNewCommand(text)) {
+        const receipt = await startNewConversation({
+          state: this.#state,
+          harness: this.#harness,
+          key: conversationKey,
+          title: newCommandTitle(text),
+        });
         if (this.#contextHooks?.onSessionCleared) {
           try {
             await this.#contextHooks.onSessionCleared(conversationKey);
@@ -1169,6 +1218,46 @@ export class TextHarnessBridge {
           }
         }
         await this.#bot.sendText(target, `${receipt}\n${t('请发送你的问题。')}`);
+        return;
+      }
+      if (!hasImages && !hasFiles && isSessionNavCommand(text)) {
+        const result = await runSessionNavCommand(
+          text,
+          this.#harness,
+          this.#state,
+          conversationKey,
+          { signal: this.#signal, isDirect: message.kind === 'direct' },
+        );
+        if (result) {
+          await this.#presentSessionNavResult(target, result);
+          if (result.askText) {
+            // /go N <text>, /prev <text>, /next <text>: switch, then submit the
+            // remainder through the ordinary prompt path. Never await the queued
+            // follow-up here — we are inside the queue's own job, so awaiting the
+            // next job deadlocks. The queue runs it right after this job returns.
+            const followUp = this.#enqueueMessage(
+              {
+                ...message,
+                controlText: result.askText,
+                content: result.askText,
+                images: undefined,
+                files: undefined,
+                replyTo: undefined,
+                batchSubmission: undefined,
+              },
+              `${messageId}-ask`,
+              senderId,
+              conversationKey,
+            );
+            followUp.catch((error) => {
+              this.#logger.warn?.(
+                `[dsh-im:${this.#descriptor.key}] follow-up ask after a nav command failed:`,
+                error?.message ?? error,
+              );
+              this.#bot.sendText(target, t('切换后的提问发送失败，请重试。')).catch(() => undefined);
+            });
+          }
+        }
         return;
       }
       const compactCommand = !hasImages && !hasFiles
@@ -1188,7 +1277,6 @@ export class TextHarnessBridge {
       await this.#bot.sendTyping?.(target).catch((error) => {
         this.#logger.warn?.(`[dsh-im:${this.#descriptor.key}] typing indicator failed:`, error);
       });
-      let streamFinished = false;
       if (this.#thinkingTraces && typeof this.#bot.openThinkingStream === 'function') {
         try {
           stream = await this.#bot.openThinkingStream(this.#turnDeliveryTarget(target, conversationKey));
@@ -1326,6 +1414,7 @@ export class TextHarnessBridge {
       // Marking the entry submitted first means a crash after this point reports
       // the message instead of replaying a turn the Harness may already own.
       await this.#markPendingSubmitted(conversationKey, messageId);
+      let presentingInteraction = null;
       const { sessionId, answer, artifacts = [] } = await askInWorkspaceSession({
         onNotice: (notice) => this.#bot.sendText(target, notice),
         deferredDelivery: () => ({ coordinator: this.#deferred, target: this.#descriptor.key === 'whatsapp' ? { jid: target.jid, selfChat: target.selfChat } : target }),
@@ -1351,6 +1440,11 @@ export class TextHarnessBridge {
           progressMode: thinkingMode ? 'all' : undefined,
           reasoning: thinkingMode,
           onUpdate: stream ? async (update) => {
+            // A multi-question interaction can present more prompts after the
+            // first one. Don't start a new Discord preview between them.
+            if (stream.beforeInteraction && (presentingInteraction
+              || this.#pendingInteractions.has(conversationKey)
+              || this.#approvals.hasPending(conversationKey))) return;
             if (thinkingMode) {
               // Only the 💭 and 🔧 lines are surfaced; status/text updates
               // and the assistant-message canonical text are not.
@@ -1380,17 +1474,30 @@ export class TextHarnessBridge {
               stopKeepalive();
               await stream.stopPreview();
             }
-            return this.#handleInteraction(interaction, {
+            const present = () => this.#handleInteraction(interaction, {
               key: conversationKey,
               actor: senderId,
               target,
               requiresMention: message.kind === 'group' && message.requiresMention !== false,
             });
+            if (typeof stream?.beforeInteraction !== 'function') return present();
+            presentingInteraction = stream.beforeInteraction(target).then(present);
+            try {
+              return await presentingInteraction;
+            } finally {
+              presentingInteraction = null;
+            }
           },
           onInteractionResolved: (resolution) => this.#handleInteractionResolved(resolution),
           files: message.files,
           images: message.images,
         },
+      }).finally(async () => {
+        // A Web decision or /stop can finish the turn while the channel
+        // is still posting. Keep the terminal message below that prompt.
+        if (presentingInteraction && !this.#signal?.aborted) {
+          await presentingInteraction.catch(() => undefined);
+        }
       });
       stopKeepalive();
       if (batchSubmission) {
@@ -1550,7 +1657,7 @@ export class TextHarnessBridge {
         const method = typeof stream?.fail === 'function'
           ? 'fail'
           : (typeof stream?.finish === 'function' ? 'finish' : null);
-        if (!method) return false;
+        if (!method || (method === 'finish' && streamFinished)) return false;
         try {
           const result = await stream[method](text);
           return method === 'fail'
@@ -1573,10 +1680,18 @@ export class TextHarnessBridge {
       const failureText = failedBatch?.retained
         ? `${messageFailureText(failure)}\n\n${failedBatch.message}`
         : messageFailureText(failure);
+      const diagnostic = messageFailureDiagnostic(error, failure);
       this.#logger.error?.(
         `[dsh-im:${this.#descriptor.key}] failed to process a message [${failure.referenceId}]:`,
-        messageFailureDiagnostic(error, failure),
+        diagnostic,
       );
+      // A console line only survives when somebody captures stdout; a desktop
+      // app started from the dock has no captured stream, so the reference id
+      // the user quotes back needs a durable line of its own.
+      appendFailureLog(failure, {
+        channel: this.#descriptor.key,
+        details: diagnostic.details ?? null,
+      });
       // One line per failed or unconfirmed delivery, carrying the same id the
       // user will quote back: a reference id nobody can grep is useless.
       logDeliveryFailure(this.#logger, this.#descriptor.key, failure, error?.deliveryEvidence);
@@ -1601,8 +1716,11 @@ export class TextHarnessBridge {
       stopKeepalive();
       const inFlight = this.#turnAuthors.get(conversationKey);
       if (inFlight?.turnMessageId === messageId) this.#turnAuthors.delete(conversationKey);
+      // The next goal round may already be asking while this turn is sending
+      // its final message. Its question belongs to the Host, not this turn.
       await Promise.allSettled([
-        this.#cancelPendingInteraction(conversationKey),
+        this.#pendingInteractions.get(conversationKey)?.sync
+          ? undefined : this.#cancelPendingInteraction(conversationKey),
         this.#approvals.closeRoute(conversationKey),
       ]);
     }
@@ -1666,7 +1784,9 @@ export class TextHarnessBridge {
       return;
     }
     const current = this.#pendingInteractions.get(key);
-    const claimed = expected.claimedReplyMessageId === messageId;
+    // A button press is always an answer, even if Web won while we acknowledged
+    // the callback. Never turn a stale button label into a new prompt.
+    const claimed = expected.claimedReplyMessageId === messageId || Boolean(resolveAnswer);
     if (!current || current !== expected || current.submitting) {
       if (claimed && (!current || current !== expected)) {
         return this.#discardResolvedInteractionReply(message, messageId);
@@ -1747,14 +1867,19 @@ export class TextHarnessBridge {
 
     const question = pending.questions[pending.index];
     if (!question) return;
+    if (pending.sync && !await pending.sync.valid()) {
+      return this.#discardResolvedInteractionReply(message, messageId, { alreadyRecorded: true });
+    }
     const answer = typeof resolveAnswer === 'function'
       ? resolveAnswer(question)
       : harnessAnswerForQuestion(question, text);
     if (!answer) return;
     // Retire this question's keyboard before moving on: the answer is already in,
     // and a card left behind in the chat stays pressable after the batch advances.
-    await this.#retireInteractionCard(pending.target, pending.cardMessageId);
+    const cardMessageId = pending.cardMessageId;
     pending.cardMessageId = null;
+    await this.#retireInteractionCard(pending.target, cardMessageId);
+    if (pending.sync && !await pending.sync.valid()) return;
     pending.answers.push(answer);
     pending.index += 1;
     if (pending.index < pending.questions.length) {
@@ -1762,9 +1887,15 @@ export class TextHarnessBridge {
         pending.claimedReplyMessageId = null;
       }
       pending.needsPresentation = true;
+      pending.callbackClaimed = false;
       try {
         await this.#presentInteraction(pending);
       } catch (error) {
+        if (pending.sync) {
+          pending.sync.withdraw();
+          this.#logger.warn?.(`[dsh-im:${this.#descriptor.key}] synced question follow-up unavailable`);
+          return;
+        }
         message.statusReaction?.error();
         this.#status.lastError = t('{label}交互问题发送失败。', { label: this.#descriptor.label });
         this.#logger.error?.(
@@ -1873,6 +2004,11 @@ export class TextHarnessBridge {
     if (!conversationId || !senderId || !messageId || callback?.senderIsBot === true) return;
     const kind = callback.kind === 'group' ? 'group' : 'direct';
     const key = `${kind}:${conversationId}`;
+    // The /tail preview "Hide" button is a stateless delete of the bot's own
+    // message; route its namespace before any interaction bookkeeping.
+    if (typeof callback?.data === 'string' && callback.data.startsWith(TAIL_HIDE_CALLBACK_PREFIX)) {
+      return this.#handleTailHidePress(callback, callback.data.slice(TAIL_HIDE_CALLBACK_PREFIX.length));
+    }
     // Workspace pickers are stateless cards, not pending questions: route their
     // namespace before the question bookkeeping so a press can never touch it.
     const workspacePress = this.#workspaceCard?.parse?.(callback.data) ?? null;
@@ -1907,7 +2043,7 @@ export class TextHarnessBridge {
     // acknowledgement round-trip is a real window, and a user who sees no feedback
     // presses again. Claim synchronously, before the first await, so the second
     // press cannot advance the same question twice.
-    if (pending.submitting || pending.callbackClaimed) {
+    if (pending.submitting || pending.callbackClaimed || pending.claimedReplyMessageId) {
       return notice(t('正在提交你的选择，请稍候。'));
     }
 
@@ -1933,35 +2069,118 @@ export class TextHarnessBridge {
     // as soon as its API accepted the keyboard. Wait for delivery so the card id
     // exists and the shared submission path can retire its keyboard.
     await pending.presentationTask?.catch(() => undefined);
-    await notice(t('已选择：{label}', { label: option.label }));
-    await this.#processInteractionReply(
-      {
-        kind,
-        conversationId,
+    try {
+      if (this.#pendingInteractions.get(key) !== pending
+        || (pending.sync && !await pending.sync.valid())) {
+        return notice(t('该问题已处理，无需再次选择。'));
+      }
+      await notice(t('已选择：{label}', { label: option.label }));
+      await this.#processInteractionReply(
+        {
+          kind,
+          conversationId,
+          messageId,
+          senderId,
+          addressed: true,
+          content: option.label,
+          replyTarget: callback.replyTarget ?? pending.target,
+          statusReaction: null,
+        },
         messageId,
         senderId,
-        addressed: true,
-        content: option.label,
-        replyTarget: callback.replyTarget ?? pending.target,
-        statusReaction: null,
-      },
-      messageId,
-      senderId,
-      key,
-      pending,
-      // The press already identifies its option by index, so answer with that
-      // exact label. Replaying the label as reply text would re-parse a numeric
-      // label such as "2" as the second option and submit a different one.
-      { resolveAnswer: (current) => ({ id: current.id, selected: [option.label] }) },
-    ).catch((error) => {
+        key,
+        pending,
+        // The press already identifies its option by index, so answer with that
+        // exact label. Replaying the label as reply text would re-parse a numeric
+        // label such as "2" as the second option and submit a different one.
+        { resolveAnswer: (current) => ({ id: current.id, selected: [option.label] }) },
+      );
+    } catch (error) {
       this.#logger.error?.(
         `[dsh-im:${this.#descriptor.key}] failed to submit a card answer:`,
         error,
       );
-    }).finally(() => {
+    } finally {
       // A failed submission rolls the question back, so let the user press again.
-      if (this.#pendingInteractions.get(key) === pending) pending.callbackClaimed = false;
-    });
+      if (this.#pendingInteractions.get(key) === pending && pending.index === parsed.questionIndex) {
+        pending.callbackClaimed = false;
+      }
+    }
+  }
+
+  /**
+   * Render a session-navigation command result. Text replies are split and sent
+   * as-is; a /tail preview may carry a Hide button on button-capable channels;
+   * a /tail export is delivered as a document on file-capable channels.
+   */
+  async #presentSessionNavResult(target, result) {
+    if (result?.document) {
+      if (documentSendSupported(this.#descriptor.key, this.#bot)) {
+        try {
+          await this.#bot.sendFile(target, {
+            fileName: result.document.fileName,
+            mediaType: result.document.mediaType,
+            bytes: Buffer.from(result.document.content, 'utf8'),
+          });
+          return;
+        } catch (error) {
+          this.#logger.warn?.(
+            `[dsh-im:${this.#descriptor.key}] failed to send the /tail export:`,
+            error?.message ?? error,
+          );
+        }
+      }
+      await this.#bot.sendText(target, t('当前渠道不支持发送文件。'));
+      return;
+    }
+    if (result?.hide === true && buttonPreviewSupported(this.#descriptor.key, this.#bot)) {
+      await this.#sendTailPreviewWithHide(target, result);
+      return;
+    }
+    for (const reply of result?.messages ?? [result?.message]) {
+      if (reply) await this.#bot.sendText(target, reply);
+    }
+  }
+
+  /** Send a /tail preview with a single Hide button, falling back to plain text. */
+  async #sendTailPreviewWithHide(target, result) {
+    const nonce = createActionNonce(6);
+    const markup = {
+      inline_keyboard: [[{ text: t('隐藏消息'), callback_data: `${TAIL_HIDE_CALLBACK_PREFIX}${nonce}` }]],
+    };
+    let sent;
+    try {
+      sent = await this.#bot.sendInteractionCard(target, { text: result.message, markup });
+    } catch (error) {
+      this.#logger.warn?.(
+        `[dsh-im:${this.#descriptor.key}] unable to send the /tail preview card; falling back to text:`,
+        error?.message ?? error,
+      );
+      for (const reply of result.messages ?? [result.message]) {
+        if (reply) await this.#bot.sendText(target, reply);
+      }
+      return;
+    }
+    const messageId = Array.isArray(sent?.providerMessageIds) && sent.providerMessageIds.length > 0
+      ? String(sent.providerMessageIds[0])
+      : undefined;
+    if (messageId) this.#tailPreviewMessages.set(nonce, { target, messageId });
+  }
+
+  /** Hide a /tail preview by deleting the bot's own message. Best-effort. */
+  async #handleTailHidePress(callback, nonce) {
+    const entry = this.#tailPreviewMessages.get(nonce);
+    if (entry) this.#tailPreviewMessages.delete(nonce);
+    await this.#answerInteractionCallback(callback, t('已隐藏。'));
+    if (!entry?.messageId || typeof this.#bot.deleteMessage !== 'function') return;
+    try {
+      await this.#bot.deleteMessage(entry.target, entry.messageId);
+    } catch (error) {
+      this.#logger.warn?.(
+        `[dsh-im:${this.#descriptor.key}] unable to delete a /tail preview:`,
+        error?.message ?? error,
+      );
+    }
   }
 
   /**
@@ -2132,11 +2351,25 @@ export class TextHarnessBridge {
     });
   }
 
+  /** A Host-owned question uses the same reply route as an ordinary IM turn.
+   * Return after presentation so the controller never waits for a human. */
+  async presentSessionSyncQuestion(interaction, context, options = {}) {
+    const { key, actor, validate } = context;
+    if (interaction?.kind !== 'question' || interaction.recovered || !key || !actor
+      || typeof interaction.respond !== 'function' || typeof validate !== 'function'
+      || options.signal?.aborted || this.#signal?.aborted
+      || this.#pendingInteractions.has(key) || this.#approvals.hasPending(key)) return false;
+    return Boolean(await this.#handleInteraction(interaction, {
+      ...context, requiresMention: false, sync: { ...options, validate },
+    }));
+  }
+
   async #handleInteraction(interaction, {
     key,
     actor,
     target,
     requiresMention,
+    sync,
   }) {
     if (interaction?.kind === 'approval') {
       const send = (text, buttons) => this.#bot.sendText(target, text, buttons && {
@@ -2229,6 +2462,7 @@ export class TextHarnessBridge {
 
     const pending = {
       kind: 'question',
+      key,
       interactionId,
       sessionId: interaction.sessionId,
       interaction,
@@ -2251,7 +2485,21 @@ export class TextHarnessBridge {
     };
     this.#pendingInteractions.set(key, pending);
     this.#interactionKeys.set(interactionId, key);
-    await this.#presentInteraction(pending);
+    if (sync) pending.sync = trackSyncedQuestion(interaction, sync, {
+      runtimeSignal: this.#signal, channel: this.#descriptor.key, logger: this.#logger,
+      current: () => this.#pendingInteractions.get(key) === pending,
+      clear: () => this.#clearPendingInteraction(key, interactionId),
+      canReceive: () => evaluateInboundAccess(this.#accessPolicy, {
+        conversationType: 'direct', senderIds: [actor], isCommand: false,
+      }).allowed,
+    });
+    try {
+      await this.#presentInteraction(pending);
+    } catch (error) {
+      pending.sync?.withdraw();
+      throw error;
+    }
+    if (sync) return this.#pendingInteractions.get(key) === pending && !pending.needsPresentation;
   }
 
   async #handleInteractionResolved(resolution) {
@@ -2296,6 +2544,8 @@ export class TextHarnessBridge {
     if (!question) return Promise.resolve();
     const index = pending.index;
     const task = (async () => {
+      if (pending.sync && !await pending.sync.valid()) return;
+      const dispatch = pending.sync ? { beforeDispatch: pending.sync.beforeDispatch } : {};
       // A fresh nonce per presentation: a later question restarts its indexes at
       // zero, so without one an old card's keyboard would answer the new question.
       pending.cardNonce = randomUUID().slice(0, 8);
@@ -2305,18 +2555,28 @@ export class TextHarnessBridge {
           const sent = await this.#bot.sendInteractionCard(pending.target, {
             text: card.text,
             markup: card.markup,
+            ...dispatch,
           });
-          pending.cardMessageId = sent?.providerMessageIds?.at(-1) ?? null;
+          const messageId = sent?.providerMessageIds?.at(-1) ?? null;
+          // Web completion or unbind can race an already dispatched send. Its
+          // receipt is our first chance to remove the now obsolete keyboard.
+          if (pending.sync && this.#pendingInteractions.get(pending.key) !== pending) {
+            await this.#retireInteractionCard(pending.target, messageId);
+            return;
+          }
+          pending.cardMessageId = messageId;
+          if (pending.sync && !await pending.sync.valid()) return;
           pending.needsPresentation = false;
           return;
         } catch (error) {
+          if (pending.sync && !await pending.sync.valid()) return;
           // A platform that refuses the keyboard must not lose the question:
           // fall through to the plain-text flow this channel already had.
           pending.cardMessageId = null;
           this.#logger.warn?.(
             `[dsh-im:${this.#descriptor.key}] could not deliver an interaction card; `
               + 'falling back to plain text:',
-            error?.message ?? error,
+            pending.sync ? 'synced question' : error?.message ?? error,
           );
         }
       }
@@ -2328,12 +2588,16 @@ export class TextHarnessBridge {
           pending.questions.length,
           { requiresMention: pending.requiresMention },
         ),
-        {
+        // After a refused interaction card the question goes out as plain
+        // text; the fork's own keyboard covers only questions without a card
+        // (multi-select).
+        card ? dispatch : {
           actor: pending.actor,
           options: question.options ?? [],
           multiSelect: question.multiSelect === true,
           isActive: () => this.#interactionKeys.has(pending.interactionId)
             && pending.index === index && !pending.submitting && !pending.claimedReplyMessageId,
+          ...dispatch,
         },
       );
       pending.needsPresentation = false;
@@ -2375,6 +2639,15 @@ export class TextHarnessBridge {
       || (interactionId !== undefined && pending.interactionId !== interactionId)) return null;
     this.#pendingInteractions.delete(key);
     this.#interactionKeys.delete(pending.interactionId);
+    if (pending.sync) {
+      pending.sync.dispose();
+      if (pending.cardMessageId) {
+        const cleanup = this.#retireInteractionCard(pending.target, pending.cardMessageId);
+        this.#commandTasks.add(cleanup);
+        cleanup.finally(() => this.#commandTasks.delete(cleanup));
+        pending.cardMessageId = null;
+      }
+    }
     return pending;
   }
 
@@ -2394,6 +2667,8 @@ export class TextHarnessBridge {
   }
 
   async #cancelPendingInteraction(key) {
+    const sync = this.#pendingInteractions.get(key)?.sync;
+    if (sync) return sync.withdraw();
     const pending = this.#takePendingInteraction(key);
     if (!pending || pending.kind !== 'question') return;
     try {

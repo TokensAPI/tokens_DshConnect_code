@@ -20,7 +20,7 @@ export async function verifyTarball(filename, expected) {
   assert.deepEqual(invalid, [], 'Tarball must not contain links or duplicate entries');
   for (const name of contents.keys()) {
     if (name === 'package/assets/dingtalk-menu-template.json') continue;
-    assert.ok(/^package\/(?:assets\/(?:sponsors\/)?[a-zA-Z0-9_-]+\.(?:png|jpg|svg|webp)|bin\/[a-zA-Z0-9_-]+\.mjs|lib\/[a-zA-Z0-9_-]+\.js|docs\/(?:README\.en-US\.md|host-compatibility\.md|client-integration\.md|preset-workspaces\.md|images\/[a-zA-Z0-9_-]+\.(?:png|jpg))|locale\/[a-z]{2,3}(?:-[A-Za-z0-9]+)*\.json|PROACTIVE_DELIVERY(?:\.en)?\.md|CHANGELOG(?:\.en)?\.md|README\.md|LICENSE|THIRD_PARTY_NOTICES\.md|cordis\.patch\.yml|package\.json)$/.test(name), `Unexpected packaged path: ${name}`);
+    assert.ok(/^package\/(?:assets\/(?:sponsors\/)?[a-zA-Z0-9_-]+\.(?:png|jpg|svg|webp)|bin\/[a-zA-Z0-9_-]+\.mjs|lib\/[a-zA-Z0-9_-]+\.js|docs\/(?:README\.en-US\.md|host-compatibility\.md|client-integration\.md|preset-workspaces\.md|images\/[a-zA-Z0-9_-]+\.(?:png|jpg))|locale\/[a-z]{2,3}(?:-[A-Za-z0-9]+)*\.json|PROACTIVE_DELIVERY(?:\.en)?\.md|CHANGELOG(?:\.en)?\.md|README\.md|LICENSE|THIRD_PARTY_NOTICES\.md|cordis\.patch\.yml|package\.json|src\/channels\/qq\/voice-worker\.mjs)$/.test(name), `Unexpected packaged path: ${name}`);
   }
   assert.ok(contents.has('package/package.json'), 'Missing package manifest');
   const manifest = JSON.parse(contents.get('package/package.json'));
@@ -30,7 +30,7 @@ export async function verifyTarball(filename, expected) {
   assert.deepEqual(manifest.exports, expected.exports);
   assert.deepEqual(manifest.bin, expected.bin);
   assert.equal(manifest.dsh.bundle.patch, expected.dsh.bundle.patch);
-  for (const entry of [manifest.main, manifest.exports['./client'], ...Object.values(manifest.bin), manifest.dsh.bundle.patch, 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/README.en-US.md', 'docs/host-compatibility.md', 'assets/logo.png', 'docs/images/imbot.png', 'locale/en.json', 'locale/zh.json', 'CHANGELOG.md', 'CHANGELOG.en.md']) {
+  for (const entry of [manifest.main, manifest.exports['./client'], ...Object.values(manifest.bin), manifest.dsh.bundle.patch, 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/README.en-US.md', 'docs/host-compatibility.md', 'assets/logo.png', 'docs/images/imbot.png', 'locale/en.json', 'locale/zh.json', 'CHANGELOG.md', 'CHANGELOG.en.md', 'src/channels/qq/voice-worker.mjs']) {
     assert.ok(contents.has(`package/${entry.replace(/^\.\//, '')}`), `Missing packaged resource: ${entry}`);
   }
   console.log(`Verified tarball ${manifest.name}@${manifest.version}: ${contents.size} files`);

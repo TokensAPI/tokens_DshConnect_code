@@ -34,6 +34,7 @@ const required = [
   'src/channels/weixin/weixin-runtime.mjs',
   'src/channels/dingtalk/dingtalk-runtime.mjs',
   'src/channels/qq/qq-runtime.mjs',
+  'src/channels/qq/voice-worker.mjs',
   'src/channels/slack/slack-runtime.mjs',
   'src/channels/wecom/wecom-runtime.mjs',
   'src/channels/telegram/telegram-runtime.mjs',
@@ -66,6 +67,27 @@ if (manifest.version !== lock.version || manifest.version !== lock.packages?.[''
   throw new Error('package manifest and lockfile versions must match');
 }
 
+// The client inject list names host-side packages outside this repository, so
+// a stale entry passes every bundle assertion below while it silently costs the
+// client row its load order.
+const clientInject = manifest.dsh?.client?.inject ?? [];
+if (clientInject.length === 0 || new Set(clientInject).size !== clientInject.length) {
+  throw new Error('dsh.client.inject must list unique DSH client packages');
+}
+for (const name of clientInject) {
+  if (!/^@deepseek-ai\/dsh-client-[a-z0-9-]+$/u.test(name)) {
+    throw new Error(`dsh.client.inject must name DSH client packages: ${name}`);
+  }
+}
+// Neither package is a Web client row on DSH 0.2.2-rc.5: the runtime package
+// stopped publishing after 0.1.1-rc.2 and ui-slots is the registry core without
+// a client entry. Injecting them waits for rows that never arrive.
+for (const retired of ['@deepseek-ai/dsh-client-runtime', '@deepseek-ai/dsh-client-ui-slots']) {
+  if (clientInject.includes(retired)) {
+    throw new Error(`${retired} is not a loadable DSH 0.2.2-rc.5 client row`);
+  }
+}
+
 // Keeps a second physical copy of a DSH runtime package out of this tree; the
 // optional-peer exception and its reasoning live with the policy.
 assertDshDependencyPolicy(manifest, lock);
@@ -95,6 +117,20 @@ if ((client.match(/ctx\.slots\.inject\("settings\.section"/g) ?? []).length !== 
   throw new Error('client bundle must register exactly one top-level settings section');
 }
 // Upstream access, delivery, and context settings legitimately use checkboxes.
+if (!host.includes('bot.voice.set') || !client.includes('bot.voice.set')
+  || !host.includes('src/channels/qq/voice-worker.mjs')) {
+  throw new Error('QQ voice settings or encoder worker missing from the plugin bundle');
+}
+for (const marker of ['bot.conversation-directory.set', 'bot.conversation-directory.default.set']) {
+  if (!host.includes(marker) || !client.includes(marker)) {
+    throw new Error(`conversation-directory RPC endpoint missing from Host or Client bundle: ${marker}`);
+  }
+}
+for (const marker of ['bot.context-enhancement.set', '<dsh_im_source>', '<dsh_im_source_guidance>']) {
+  if (!host.includes(marker) || !client.includes(marker)) {
+    throw new Error(`context-enhancement marker missing from Host or Client bundle: ${marker}`);
+  }
+}
 if (!client.includes('container-type: inline-size')
   || !client.includes('@container (max-width: 680px)')) {
   throw new Error('client bundle does not contain the narrow-panel DingTalk QR layout');
@@ -151,7 +187,7 @@ for (const name of ['@xmanrui/dsh-feishu', '@xmanrui/dsh-weixin', '@xmanrui/dsh-
 const directDependencies = {
   undici: '7.30.1',
   'dingtalk-stream': '2.1.4',
-  '@tencent-connect/qqbot-nodejs': '1.0.4',
+  '@tencent-connect/qqbot-nodejs': '1.1.0',
   '@wecom/aibot-node-sdk': '1.0.7',
   qrcode: '1.5.4',
 };

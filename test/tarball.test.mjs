@@ -13,7 +13,7 @@ test('actual tarball validation rejects omitted entries, credentials and wrong i
     await t.test(mode, async () => {
       const root = await mkdtemp(join(tmpdir(), 'dsh-connect-pack-'));
       try {
-        const entries = ['lib/index.js', 'lib/client.js', 'bin/dsh-connect.mjs', 'cordis.patch.yml', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'docs/README.en-US.md', 'docs/host-compatibility.md', 'assets/logo.png', 'docs/images/imbot.png', 'locale/en.json', 'locale/zh.json', 'CHANGELOG.md', 'CHANGELOG.en.md'];
+        const entries = ['lib/index.js', 'lib/client.js', 'bin/dsh-connect.mjs', 'cordis.patch.yml', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'docs/README.en-US.md', 'docs/host-compatibility.md', 'assets/logo.png', 'docs/images/imbot.png', 'locale/en.json', 'locale/zh.json', 'CHANGELOG.md', 'CHANGELOG.en.md', 'src/channels/qq/voice-worker.mjs'];
         if (mode === 'missing-client') entries.splice(entries.indexOf('lib/client.js'), 1);
         if (mode === 'missing-cli') entries.splice(entries.indexOf('bin/dsh-connect.mjs'), 1);
         if (mode === 'missing-locale') entries.splice(entries.indexOf('locale/en.json'), 1);

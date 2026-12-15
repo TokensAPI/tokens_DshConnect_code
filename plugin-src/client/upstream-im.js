@@ -88,6 +88,7 @@ import { IMPanelErrorBoundary } from './panel-error-boundary.js';
 import { installImPluginPage } from './plugin-page.js';
 import { installSidebarVisibilitySync, SIDEBAR_SETTINGS_ENDPOINTS, SIDEBAR_SETTINGS_RPC_CHANNEL } from './sidebar-settings.js';
 
+import { installChannelSessionsPage, CHANNEL_LIST_RPC_CHANNEL } from './im-channels.js';
 export const name = 'im-settings';
 export const inject = ['slots', 'connection', 'locale', 'workspaces'];
 export const IM_PLUGIN_VERSION = manifest.version;
@@ -101,6 +102,13 @@ function callWorkspaceDirectoryApi(ctx, method, ...args) {
   }
   return service[method](...args);
 }
+
+// A narrowed build (DSH_IM_CHANNELS / --channels) defines the channels it left
+// out, so the settings page never offers a tab whose Host channel is absent.
+// Undefined in dev, tests and the bundled-everything build.
+const disabledChannels = new Set(
+  typeof __DSH_IM_DISABLED_CHANNELS__ === 'undefined' ? [] : __DSH_IM_DISABLED_CHANNELS__,
+);
 
 const CHANNELS = Object.freeze([
   { id: 'weixin', label: '微信' },
@@ -117,7 +125,7 @@ const CHANNELS = Object.freeze([
   { id: 'email', label: '邮箱', note: '（实验功能）' },
   { id: 'matrix', label: 'Matrix', note: '（实验功能）' },
   { id: 'office', label: 'AI Office', note: '（实验功能）' },
-]);
+].filter((channel) => !disabledChannels.has(channel.id)));
 
 function WeixinLogo() {
   return h('span', { className: 'dim-logo dim-logoWeixin', 'aria-hidden': 'true' },
@@ -240,6 +248,7 @@ export function IMSettingsTab({
   deliverySyncRpcCall,
   languageRpcCall,
   workspaceDirectoryPicker,
+  onOpenSessionHistory,
   preferredSectionId,
   browserLocation = globalThis.location,
   navigateToRecoveryUrl = replacePageLocation,
@@ -253,6 +262,12 @@ export function IMSettingsTab({
   const [loopbackRecovery, setLoopbackRecovery] = React.useState(null);
   const [runningVersion, setRunningVersion] = React.useState(IM_PLUGIN_VERSION);
   const [deliverySettings, setDeliverySettings] = React.useState(null);
+  const [initialGlobalTab, setInitialGlobalTab] = React.useState('general');
+  const openGlobalSettings = (tab) => {
+    setInitialGlobalTab(tab);
+    setSelected(GLOBAL_SETTINGS_TAB_ID);
+    setDeliverySettings(null);
+  };
   // The Host owns email availability and reports it over RPC. The
   // mailbox entry point is omitted entirely while it is closed, and the visible
   // channel list is what every later lookup (active tab, rail) reads from.
@@ -262,6 +277,7 @@ export function IMSettingsTab({
     [emailEnabled],
   );
   const githubTooltipId = React.useId();
+  const sessionHistoryTooltipId = React.useId();
   const generalSettingsTooltipId = React.useId();
   const globalSettingsSelected = selected === GLOBAL_SETTINGS_TAB_ID;
   const active = visibleChannels.find((channel) => channel.id === selected) ?? visibleChannels[0];
@@ -363,6 +379,25 @@ export function IMSettingsTab({
           className: 'dim-githubTooltip',
           role: 'tooltip',
         }, '帮助与反馈 · 前往 GitHub')),
+      onOpenSessionHistory ? h('span', { className: 'dim-sessionHistoryAction' },
+        h('button', {
+          type: 'button',
+          className: 'dim-sessionHistoryButton',
+          'aria-label': '会话记录',
+          'aria-describedby': sessionHistoryTooltipId,
+          onClick: onOpenSessionHistory,
+        }, h('svg', {
+          width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none',
+          stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
+          focusable: 'false', 'aria-hidden': 'true',
+        },
+        h('path', { d: 'M21 15a3 3 0 0 1-3 3H7l-4 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3Z' }),
+        h('path', { d: 'M8 8h8M8 12h5' }))),
+        h('span', {
+          id: sessionHistoryTooltipId,
+          className: 'dim-sessionHistoryTooltip',
+          role: 'tooltip',
+        }, '会话记录')) : null,
       h('span', { className: 'dim-generalSettingsAction' },
         h('button', {
           type: 'button',
@@ -372,10 +407,7 @@ export function IMSettingsTab({
           'aria-describedby': generalSettingsTooltipId,
           'aria-controls': `dim-panel-${GLOBAL_SETTINGS_TAB_ID}`,
           'aria-current': globalSettingsSelected ? 'page' : undefined,
-          onClick: () => {
-            setSelected(GLOBAL_SETTINGS_TAB_ID);
-            setDeliverySettings(null);
-          },
+          onClick: () => openGlobalSettings('general'),
         }, h(GlobalSettingsLogoGlyph, { size: 17 })),
         h('span', {
           id: generalSettingsTooltipId,
@@ -419,6 +451,7 @@ export function IMSettingsTab({
       h(BotSettingsContext.Provider, { value: botSettingsContext },
         globalSettingsSelected
           ? h(GlobalSettingsPanel, {
+              initialTab: initialGlobalTab,
               rpcCall: rpcCalls.globalSettingsRpcCall,
               deliverySyncRpcCall: rpcCalls.deliverySyncRpcCall,
               languageRpcCall: rpcCalls.languageRpcCall,
@@ -428,6 +461,8 @@ export function IMSettingsTab({
               channel: active.id,
               account: deliverySettings,
               rpcCall: rpcCalls.deliveryRpcCall,
+              deliverySyncRpcCall: rpcCalls.deliverySyncRpcCall,
+              onOpenDeliverySettings: () => openGlobalSettings('delivery'),
               accessRpcCall: rpcCalls[`${active.id}RpcCall`],
               onBack: () => setDeliverySettings(null),
             })
@@ -488,7 +523,13 @@ export function apply(ctx, { registerSettings = (registration, component) => ctx
     'im-settings: mirror the DSH interface language',
   );
 
-  ctx.effect(() => installSessionChannelLogos(), 'im-settings: Session channel logos');
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['sessions'], (sessionCtx) =>
+      installSessionChannelLogos(globalThis.document, sessionCtx.sessions.list));
+  } else {
+    ctx.effect(() => installSessionChannelLogos(globalThis.document, ctx.sessions?.list),
+      'im-settings: Session channel logos');
+  }
   let dsBotAvatars;
   ctx.effect(() => {
     dsBotAvatars = installDsBotSessionAvatars(ctx, {
@@ -570,6 +611,8 @@ export function apply(ctx, { registerSettings = (registration, component) => ctx
     managementRpc(ctx.connection, DELIVERY_SYNC_SETTINGS_RPC_CHANNEL, endpoint, payload, signal);
   const languageRpcCall = (endpoint, payload, signal) =>
     managementRpc(ctx.connection, HOST_LANGUAGE_RPC_CHANNEL, endpoint, payload, signal);
+  const channelListRpcCall = (endpoint, payload, signal) =>
+    managementRpc(ctx.connection, CHANNEL_LIST_RPC_CHANNEL, endpoint, payload, signal);
   const workspaceDirectoryPicker = Object.freeze({
     listDirectory: (path, signal) =>
       callWorkspaceDirectoryApi(ctx, 'listDirectory', path, signal),
@@ -597,6 +640,7 @@ export function apply(ctx, { registerSettings = (registration, component) => ctx
     globalSettingsRpcCall,
     languageRpcCall,
     deliverySyncRpcCall,
+    channelListRpcCall,
     workspaceDirectoryPicker,
   };
   const subscribeLocale = (listener) => typeof ctx.on === 'function'
@@ -607,8 +651,14 @@ export function apply(ctx, { registerSettings = (registration, component) => ctx
   // new component type and reset the reader's selected tab or unsaved input.
   function IMPanel({ preferredSectionId }) {
     React.useSyncExternalStore(subscribeLocale, localeSnapshot, localeSnapshot);
+    const historyAvailable = React.useSyncExternalStore(
+      channelSessionsPage.subscribe, channelSessionsPage.available, channelSessionsPage.available,
+    );
     return h(IMPanelErrorBoundary, null,
-      h(Panel, { ...panelDependencies, preferredSectionId }));
+      h(Panel, {
+        ...panelDependencies, preferredSectionId,
+        onOpenSessionHistory: historyAvailable ? channelSessionsPage.open : undefined,
+      }));
   }
   const buildPanelElement = (props = {}) => h(IMPanel, {
     preferredSectionId: props.preferredSectionId,
@@ -618,6 +668,7 @@ export function apply(ctx, { registerSettings = (registration, component) => ctx
     packageName: manifest.name,
     renderPanel: buildPanelElement,
   });
+  const channelSessionsPage = installChannelSessionsPage(ctx, { channelListRpcCall });
 
   ctx.effect(() => {
     sidebarSync = installSidebarVisibilitySync({

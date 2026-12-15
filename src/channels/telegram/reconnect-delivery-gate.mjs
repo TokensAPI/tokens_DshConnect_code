@@ -51,7 +51,10 @@ export class TelegramReconnectDeliveryGate {
         if (typeof value !== 'function') return value;
         return async (...args) => {
           const requestSignal = args[0]?.signal;
-          const signal = requestSignal && lifetimeSignal
+          // After stop, only a call that brings its own live, bounded signal
+          // (the final keyboard-retiring edit) may still go out.
+          const finalCall = lifetimeSignal?.aborted && requestSignal && !requestSignal.aborted;
+          const signal = finalCall ? requestSignal : requestSignal && lifetimeSignal
             ? AbortSignal.any([requestSignal, lifetimeSignal])
             : requestSignal ?? lifetimeSignal;
           await this.#wait(signal);

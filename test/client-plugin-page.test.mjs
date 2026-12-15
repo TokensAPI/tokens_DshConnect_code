@@ -283,6 +283,24 @@ test('client startup waits for configuration before showing the sidebar', async 
       act(() => entry.props.onClick());
       assert.deepEqual(selected, [CHANNEL_SESSIONS_PANEL_ID]);
       act(() => renderer.unmount());
+
+      // From the settings page the history opens in the main area, so the
+      // settings surface must be left first through the shell's `close`.
+      const section = slots.entries.get('settings.section');
+      const order = [];
+      const close = () => order.push('close');
+      selected.length = 0;
+      await act(async () => {
+        renderer = create(React.createElement(section.component, { ...section.options.inject(), close }));
+        await flush();
+      });
+      const settingsEntry = renderer.root.findByProps({ className: 'dim-sessionHistoryButton' });
+      act(() => {
+        settingsEntry.props.onClick();
+        order.push(...selected);
+      });
+      assert.deepEqual(order, ['close', CHANNEL_SESSIONS_PANEL_ID]);
+      act(() => renderer.unmount());
     }
     const { globalSettingsRpcCall } = slots.entries.get('settings.section').options.inject();
     await globalSettingsRpcCall('settings.sidebar-entry.set', { mode: 'show' });

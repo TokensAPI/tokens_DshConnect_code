@@ -649,19 +649,27 @@ export function apply(ctx, { registerSettings = (registration, component) => ctx
 
   // Stable for this plugin lifetime: creating an element must not create a
   // new component type and reset the reader's selected tab or unsaved input.
-  function IMPanel({ preferredSectionId }) {
+  function IMPanel({ preferredSectionId, close }) {
     React.useSyncExternalStore(subscribeLocale, localeSnapshot, localeSnapshot);
     const historyAvailable = React.useSyncExternalStore(
       channelSessionsPage.subscribe, channelSessionsPage.available, channelSessionsPage.available,
     );
+    // The history panel lives in the main area. From the settings page (a
+    // modal on DSH 0.2.3) it would open behind the dialog, so leave settings
+    // first through the shell's own `close` before switching the main panel.
+    const openSessionHistory = React.useCallback(() => {
+      close?.();
+      channelSessionsPage.open();
+    }, [close]);
     return h(IMPanelErrorBoundary, null,
       h(Panel, {
         ...panelDependencies, preferredSectionId,
-        onOpenSessionHistory: historyAvailable ? channelSessionsPage.open : undefined,
+        onOpenSessionHistory: historyAvailable ? openSessionHistory : undefined,
       }));
   }
   const buildPanelElement = (props = {}) => h(IMPanel, {
     preferredSectionId: props.preferredSectionId,
+    close: typeof props.close === 'function' ? props.close : undefined,
   });
 
   const pluginPage = installImPluginPage(ctx, {

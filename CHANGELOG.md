@@ -6,6 +6,24 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 ## [Unreleased]
 
+## [2.10.3] - 2026-12-15
+
+### Fixed / 修复
+
+- 修复在 DSH 0.2.3 上所有渠道启动即失败的问题（设置页显示「微信初始化失败」等，诊断为 `*-startup-failed`、失败阶段「加载渠道配置」）。DSH 0.2.3 自带的 Cordis 4.2 不再允许插件直接读取 `ctx.root`（报错 `cannot get property "root" without inject`），而每个渠道启动和会话同步都要读它。现照搬上游 dsh-im 的做法，统一通过 `Symbol.for('cordis.root')` 取根上下文，旧宿主仍回落到原属性，0.7（DSH 0.2.1）不受影响。
+  Fix every channel failing at startup on DSH 0.2.3 (the settings page showed "WeChat failed to initialize" and similar, diagnosed as `*-startup-failed` at the "load channel configuration" stage). Cordis 4.2, shipped with DSH 0.2.3, no longer lets a plugin read `ctx.root` (`cannot get property "root" without inject`), which every channel activation and the session sync did. Following upstream dsh-im, the root context is now read through `Symbol.for('cordis.root')`, with the old property as a fallback, so 0.7 (DSH 0.2.1) is unaffected.
+- DSH 0.2.3 把模型目录从 `session/modelCatalog` 移到 `models/catalog`，机器人里查看、切换模型会失败。现照搬上游：宿主提供独立模型控制器时调用 `models/catalog`，否则仍用 `session/modelCatalog`；请求失败直接返回错误，不换接口重试。
+  DSH 0.2.3 moved the model catalog from `session/modelCatalog` to `models/catalog`, so listing or switching models from a bot failed. Following upstream, the plugin calls `models/catalog` when the host provides a model controller and keeps `session/modelCatalog` otherwise; a failed request returns its error without retrying the other endpoint.
+- 设置左栏「连接中心」一行在 DSH 0.2.3 上出现两个图标（网络图标加齿轮）。0.2.3 把导航图标放进一层容器并提供 `settings.section.icon` 登记位，原先用样式替换图标的做法在新结构上会再画一个。现在 0.2.3 通过宿主的 `settings.section.icon` 登记网络图标，样式替换只用于旧结构（DSH 0.2.1），两边都只显示一个图标。
+  The "Connection center" row in the settings sidebar showed two icons (the network icon plus a gear) on DSH 0.2.3. That host wraps the navigation glyph in a container and offers a `settings.section.icon` slot, so the old CSS replacement drew a second icon there. On 0.2.3 the network icon is now registered through the host's `settings.section.icon` slot, and the CSS replacement applies only to the older layout (DSH 0.2.1); both show a single icon.
+- 设置页右上角的「GitHub ↗」按钮在固定宽度下被挤成两行，改为只显示 GitHub 标志（照搬上游），悬停提示与无障碍名称不变。
+  The "GitHub ↗" button at the top right of the settings page wrapped onto two lines in its fixed-width box; it now shows the GitHub logo only (as upstream does), keeping its tooltip and accessible name.
+
+### Changed / 变更
+
+- 在 `dsh.compatibility.dshReleases` 登记已验证的 DSH `0.2.3-alpha.4`。新增宿主用例 `HOST-STARTUP-01`（纳入 `npm run check:host`）：在宿主真实的 Cordis 运行时里把插件作为独立插件加载，逐一读取各渠道管理接口，任何渠道处于 `*-startup-failed` 或启动日志有错误即失败；宿主契约用例同步适配 0.2.3 的 `models/catalog` 与 `session/page` 返回的 `cursor`，事件声明扫描改读宿主根自己的 `@deepseek-ai` 目录。发布包同时附带中英文更新日志。
+  Register the verified DSH `0.2.3-alpha.4` in `dsh.compatibility.dshReleases`. Add host case `HOST-STARTUP-01` (part of `npm run check:host`): it loads the plugin as its own plugin in the host's real Cordis runtime, reads every channel's management endpoint, and fails if any channel reports `*-startup-failed` or activation logs an error. The host-contract suites now follow 0.2.3's `models/catalog` and the `cursor` returned by `session/page`, and the bus-event scan reads the host root's own `@deepseek-ai` directory. The package now ships both the Chinese and English changelogs.
+
 ## [2.10.2] - 2026-11-24
 
 ### Fixed / 修复
@@ -557,6 +575,7 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 [2.9.8]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.9.7...v2.9.8
 
+[2.10.3]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/TokensAPI/tokens_DshConnect_code/compare/v2.9.8...v2.10.0

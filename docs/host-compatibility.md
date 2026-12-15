@@ -10,7 +10,7 @@ only on Desktop's standard error. It does not read `dsh.compatibility`, so a
 manifest without these ranges declares nothing: such a plugin is neither
 blocked nor protected, and an incompatible future dsh loads it anyway and fails
 at runtime. The declared range is therefore two-sided,
-`>=0.1.3-alpha.1 <0.3.0-0`, on the two packages the built plugin actually
+`>=0.2.0-rc.2 <0.3.0-0`, on the two packages the built plugin actually
 imports from the host — `@deepseek-ai/dsh-tools` and
 `@deepseek-ai/dsh-credentials`. The `dsh.client.inject` services are injected
 by the host rather than resolved as modules, so they are not peers. Both peers
@@ -18,21 +18,24 @@ are marked optional: the host ignores `peerDependenciesMeta` entirely, so this
 keeps npm and pnpm from trying to install packages the host provides without
 weakening the gate.
 
-The floor is the lowest host whose APIs were actually exercised,
-`0.1.3-alpha.1`. The previous open minimum `>=0.1.2-alpha.4` was never
-verified, and an open minimum on an enforced peer means "every future dsh",
-which is the silent breakage this range exists to prevent. The ceiling
-`<0.3.0-0` excludes the next major together with its prereleases; `^0.1.x` and
-`~0.1.x` cannot express this, because semver gives them an implicit `<0.2.0-0`
-bound that refuses `0.2.0-rc.2`. Raising either bound is a deliberate act that
-requires running the checks below on that host first.
+Since 2.11.0 the floor is `0.2.0-rc.2`, the lowest host of the 0.2 line the
+upstream 5.14 sync supports; 0.7 runs `0.2.1-rc.2` and the new base
+`0.2.3-alpha.4`, and both are checked with `check:host`. The 0.1 line
+(`0.1.3-alpha.1` through `0.1.5-rc.2`, product line 0.5) is no longer shipped
+and 2.11.0 was not tested there, so it is outside the range; its old evidence
+below stays as history. An open minimum on an enforced peer would mean "every
+future dsh", which is the silent breakage this range exists to prevent. The
+ceiling `<0.3.0-0` excludes the next major together with its prereleases;
+`^0.x` and `~0.x` cannot express this, because semver gives them an implicit
+next-minor `-0` bound. `check:host` asks the host's own evaluator to refuse
+`^0.1.0`, the next major's prerelease `0.3.0-rc.1`, and `0.1.5-rc.2` below the
+floor. Raising either bound is a deliberate act that requires running the
+checks below on that host first.
 
-`dsh.compatibility` is documentation for the 0.1 line, which ships no
-compatibility evaluator at all. It now states the same range so the two fields
-cannot drift apart. Its per-release `dshReleases` entries, including versions
-below the current floor, remain historical evidence rather than an allowlist.
-Node similarly uses the open minimum `>=22.19.0`; allowing future upgrades is
-not the same as certifying future behavior.
+`dsh.compatibility` states the same range so the two fields cannot drift
+apart, and its `dshReleases` entries list only releases inside it. Node
+similarly uses the open minimum `>=22.19.0`; allowing future upgrades is not
+the same as certifying future behavior.
 
 Run the read-only contract check against an explicit host root:
 

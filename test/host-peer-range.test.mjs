@@ -22,10 +22,11 @@ const satisfies = (version, range) => semver.satisfies(version, range, { include
 
 // Hosts whose APIs this plugin was actually exercised against; see
 // docs/host-compatibility.md. The floor must not reach below these.
-const VERIFIED_HOSTS = ['0.1.3-alpha.1', '0.1.5-rc.2', '0.2.0-rc.2', '0.2.1-rc.2'];
-// 0.1.2-alpha.4 is the historical `dsh.compatibility` minimum that nobody
-// verified; the next major is out of scope until someone runs the checks.
-const OUT_OF_RANGE_HOSTS = ['0.1.2-alpha.4', '0.3.0-rc.1', '0.3.0', '1.0.0'];
+const VERIFIED_HOSTS = ['0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.5', '0.2.3-alpha.4'];
+// Since 2.11.0 the 0.1 line is out of range (no longer shipped, not tested with
+// the upstream 5.14 sync); the next major is out of scope until someone runs
+// the checks.
+const OUT_OF_RANGE_HOSTS = ['0.1.2-alpha.4', '0.1.3-alpha.1', '0.1.5-rc.2', '0.2.0-alpha.1', '0.3.0-rc.1', '0.3.0', '1.0.0'];
 
 test('the plugin declares a host peer range at all', () => {
   assert.ok(hostPeers.length > 0, 'peerDependencies must name at least one @deepseek-ai/dsh* package');
@@ -107,7 +108,7 @@ test('the shipped manifest and lockfile satisfy the duplicate-DSH policy', () =>
 });
 
 test('the duplicate-DSH policy rejects every way a second copy could arrive', () => {
-  const range = '>=0.1.3-alpha.1 <0.3.0-0';
+  const range = '>=0.2.0-rc.2 <0.3.0-0';
   const optionalPeer = {
     peerDependencies: { '@deepseek-ai/dsh-tools': range },
     peerDependenciesMeta: { '@deepseek-ai/dsh-tools': { optional: true } },
@@ -145,13 +146,15 @@ test('the duplicate-DSH policy rejects every way a second copy could arrive', ()
   assertDshDependencyPolicy({ ...manifest, devDependencies: { '@deepseek-ai/cordis': '4.0.1' } }, lock);
 });
 
-test('the 0.1-line compatibility record agrees with the enforced peer range', () => {
-  // dsh 0.1 has no compatibility function, so this field is documentation; a
-  // floor that disagrees with the enforced range is a trap for the next reader.
+test('the compatibility record agrees with the enforced peer range', () => {
+  // `dsh.compatibility` is not read by the dsh 0.2 gate; a floor that
+  // disagrees with the enforced range is a trap for the next reader.
   const [, range] = hostPeers[0];
   assert.equal(manifest.dsh.compatibility.dsh, range);
   for (const [name, declared] of hostPeers) assert.equal(declared, range, `${name} must use the same range`);
-  // The per-release records stay as historical evidence, including versions
-  // below the floor; see docs/host-compatibility.md.
-  assert.equal(manifest.dsh.compatibility.dshReleases['0.1.3-alpha.1'], 'compatible');
+  // Every recorded release lies inside the range: 0.1.x records were dropped
+  // with the floor raise in 2.11.0.
+  for (const release of Object.keys(manifest.dsh.compatibility.dshReleases)) {
+    assert.ok(satisfies(release, range), `dshReleases lists ${release} outside ${range}`);
+  }
 });

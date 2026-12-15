@@ -171,6 +171,15 @@ if (typeof appBoot?.api?.evaluatePluginCompatibility === 'function') {
   );
   if (runtimeVersion.startsWith('0.2.')) {
     assert.ok(refused, `this host accepted ^0.1.0 on dsh ${runtimeVersion}; the gate is not reading peers`);
+    // Reject controls on both ends of the declared range, judged by this
+    // host's own evaluator: the next major's prerelease and the 0.1 line
+    // below the floor must both be refused.
+    for (const outside of ['0.3.0-rc.1', '0.1.5-rc.2']) {
+      assert.ok(
+        unmetOf(evaluatePluginCompatibility(manifest, {}, outside)),
+        `the declared peer range admits dsh ${outside}`,
+      );
+    }
   }
   // dsh 0.2.1 checks an own `engines.dsh` range first and then ignores the dsh
   // peers entirely, while 0.2.0 ignores `engines.dsh`. Declaring one would
@@ -179,7 +188,7 @@ if (typeof appBoot?.api?.evaluatePluginCompatibility === 'function') {
   // Report which rule this host follows instead of inferring it from a version.
   const enginesFloor = { ...manifest, engines: { ...manifest.engines, dsh: '^0.1.0' } };
   const enginesUnmet = unmetOf(evaluatePluginCompatibility(enginesFloor, {}, runtimeVersion));
-  compatibilityReport = `peers accepted by dsh ${runtimeVersion}${refused ? ', ^0.1.0 refused' : ''}, ${
+  compatibilityReport = `peers accepted by dsh ${runtimeVersion}${refused ? ', ^0.1.0 refused, 0.3.0-rc.1 and 0.1.5-rc.2 refused' : ''}, ${
     enginesUnmet ? `engines.dsh decides alone (${Object.keys(enginesUnmet).join(', ')})` : 'engines.dsh ignored'}`;
 }
 

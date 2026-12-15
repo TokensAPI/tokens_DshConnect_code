@@ -127,12 +127,10 @@ function matchesQuestions(value, pending) {
 // declares `SessionHistoryRecord = SessionEventEntry`, so only the
 // `{ type: 'event' }` arm below runs on them and the packed `chunkrow/*` arm is
 // unreachable: the string `chunkrow` does not occur anywhere in those installs.
-// It is kept rather than deleted because the declared floor, 0.1.3-alpha.1, can
-// no longer be staged locally to prove that it packs nothing either, and
-// deleting the arm would turn "we cannot check that host" into a history parse
-// that throws on it.  Raising the floor instead would buy nothing: dsh 0.1
-// ships no compatibility evaluator, so the peer range is not enforced there at
-// all.  `check:host` reads the host's own record union and fails once a host
+// It is kept rather than deleted because dsh 0.1 ships no compatibility
+// evaluator, so the 0.2 floor raised in 2.11.0 is not enforced there, and the
+// old 0.1.3-alpha.1 floor could never be staged to prove it packs nothing.
+// `check:host` reads the host's own record union and fails once a host
 // admits a packed variant again -- that is when this arm stops being dead and
 // has to be re-verified instead of just kept.
 function expandChunkRecord(record) {

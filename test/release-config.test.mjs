@@ -117,8 +117,12 @@ test('runtime requirements allow later upgrades instead of exact-version allowli
   const hostRange = manifest.dsh.compatibility.dsh;
   assert.doesNotMatch(hostRange, /\|\|/);
   assert.match(hostRange, /^>=/);
-  for (const version of ['0.1.6', '0.1.5-rc.2', '0.2.0-rc.2']) {
+  for (const version of ['0.2.0-rc.2', '0.2.1-rc.2', '0.2.3-alpha.4', '0.2.9']) {
     assert.ok(semver.satisfies(version, hostRange, { includePrerelease: true }), version);
+  }
+  // 2.11.0 raised the floor to the 0.2 line; 0.1 hosts are no longer shipped.
+  for (const version of ['0.1.6', '0.1.5-rc.2', '0.3.0-rc.1']) {
+    assert.ok(!semver.satisfies(version, hostRange, { includePrerelease: true }), version);
   }
   assert.deepEqual(manifest.dsh.compatibility.profiles, ['web', 'desktop']);
 });

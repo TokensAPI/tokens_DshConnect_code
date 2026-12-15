@@ -144,6 +144,9 @@ test('connection center separates IM bots and app authorization', async () => {
   assert.match(styles, /\.dim-githubLink \{[^}]*border: 1px solid var\(--dsw-alias-border-l2, #dfe1e5\);[^}]*text-decoration: none;/);
   assert.match(styles, /\.dim-githubTooltip \{[^}]*top: calc\(100% \+ 8px\);[^}]*transform: translateY\(-3px\);/);
   assert.match(styles, /\.dim-githubAction:hover \.dim-githubTooltip, \.dim-githubAction:focus-within \.dim-githubTooltip \{[^}]*opacity: 1;[^}]*visibility: visible;/);
+  // The 30px square button holds the logo only; text there wrapped onto two lines.
+  assert.match(markup, /<a[^>]*class="dim-githubLink"[^>]*><svg[^>]*viewBox="0 0 16 16"[^>]*aria-hidden="true"/);
+  assert.doesNotMatch(markup, /dim-githubArrow|>GitHub</);
   assert.doesNotMatch(markup, /\d+ 个渠道|dim-channelCount/);
   assert.match(markup, /class="dim-modeTabs"[^>]*aria-label="连接类型"/);
   assert.match(markup, /<button[^>]*role="tab"[^>]*class="dim-modeTab"[^>]*aria-label="IM机器人"[^>]*aria-selected="true"[^>]*data-active="true"/);

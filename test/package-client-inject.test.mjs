@@ -45,8 +45,8 @@ test('the declared compatibility baseline is a released host this client targets
   // Fork: `dsh` is a range spanning the TokensCowork hosts (0.7 runs DSH
   // 0.2.1-rc.2, the new base 0.2.3-alpha.4), and the desktop profile is kept.
   const { compatibility } = manifest.dsh;
-  assert.equal(compatibility.dsh, '>=0.2.0-rc.2 <0.3.0-0');
-  for (const release of ['0.2.1-rc.2', '0.2.2-rc.5', '0.2.3-alpha.4']) {
+  assert.equal(compatibility.dsh, '>=0.2.0-rc.2 <0.3.0-0 || 0.3.0-rc.3');
+  for (const release of ['0.2.1-rc.2', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.3']) {
     assert.ok(semver.satisfies(release, compatibility.dsh, { includePrerelease: true }), release);
     assert.equal(compatibility.dshReleases[release], 'compatible');
   }

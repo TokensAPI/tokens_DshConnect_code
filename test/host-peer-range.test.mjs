@@ -22,11 +22,10 @@ const satisfies = (version, range) => semver.satisfies(version, range, { include
 
 // Hosts whose APIs this plugin was actually exercised against; see
 // docs/host-compatibility.md. The floor must not reach below these.
-const VERIFIED_HOSTS = ['0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.5', '0.2.3-alpha.4'];
+const VERIFIED_HOSTS = ['0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.3'];
 // Since 2.11.0 the 0.1 line is out of range (no longer shipped, not tested with
-// the upstream 5.14 sync); the next major is out of scope until someone runs
-// the checks.
-const OUT_OF_RANGE_HOSTS = ['0.1.2-alpha.4', '0.1.3-alpha.1', '0.1.5-rc.2', '0.2.0-alpha.1', '0.3.0-rc.1', '0.3.0', '1.0.0'];
+// the upstream 5.14 sync); only rc.3 is supported on the 0.3 line.
+const OUT_OF_RANGE_HOSTS = ['0.1.2-alpha.4', '0.1.3-alpha.1', '0.1.5-rc.2', '0.2.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.4', '0.3.0', '1.0.0'];
 
 test('the plugin declares a host peer range at all', () => {
   assert.ok(hostPeers.length > 0, 'peerDependencies must name at least one @deepseek-ai/dsh* package');
@@ -44,7 +43,7 @@ test('every host peer range is double-ended and excludes the next major prerelea
     assert.ok(semver.validRange(range, { includePrerelease: true }), `${name}: ${range} is not a valid range`);
     // An open minimum is fine for `engines`; for a host peer it means "every
     // future dsh", which is exactly the silent-breakage this ticket is about.
-    assert.match(range, /^>=\S+ <\S+-0$/, `${name}: ${range} must be ">=<floor> <<next major>-0"`);
+    assert.match(range, /^>=\S+ <\S+-0 \|\| 0\.3\.0-rc\.3$/, `${name}: ${range} must bound 0.2 and pin the tested 0.3 release`);
     // `^0.1.x` and `~0.1.x` get an implicit `<0.2.0-0` upper bound, so they are
     // refused on 0.2.0-rc.2 even though this plugin supports it (T0007).
     assert.doesNotMatch(range, /[\^~]/, `${name}: ${range} must not use caret or tilde`);

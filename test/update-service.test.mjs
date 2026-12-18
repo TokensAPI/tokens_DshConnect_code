@@ -667,7 +667,9 @@ test('a final journal write failure is visible in memory and leaves its lock int
     await f.submit();
     const result = await waitForJob(f.service, 'interrupted');
     await f.service.close();
-    assert.ok(failures >= 2 && failures <= 12, 'journal retries must be bounded');
+    // Both the final state and its failure record are written. Windows retries
+    // each EPERM twelve times after the initial rename.
+    assert.equal(failures, process.platform === 'win32' ? 26 : 2);
     assert.equal(result.job.message, 'state-unavailable');
     assert.equal(result.blockedReason, 'recovery-required');
     assert.equal(JSON.parse(await readFile(join(directory, 'state.json'), 'utf8')).state, 'installing');

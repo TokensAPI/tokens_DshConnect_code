@@ -10,7 +10,7 @@ only on Desktop's standard error. It does not read `dsh.compatibility`, so a
 manifest without these ranges declares nothing: such a plugin is neither
 blocked nor protected, and an incompatible future dsh loads it anyway and fails
 at runtime. The declared range is therefore two-sided,
-`>=0.2.0-rc.2 <0.3.0-0`, on the two packages the built plugin actually
+`>=0.2.0-rc.2 <0.3.0-0 || 0.3.0-rc.3`, on the two packages the built plugin actually
 imports from the host — `@deepseek-ai/dsh-tools` and
 `@deepseek-ai/dsh-credentials`. The `dsh.client.inject` services are injected
 by the host rather than resolved as modules, so they are not peers. Both peers
@@ -25,7 +25,7 @@ upstream 5.14 sync supports; 0.7 runs `0.2.1-rc.2` and the new base
 and 2.11.0 was not tested there, so it is outside the range; its old evidence
 below stays as history. An open minimum on an enforced peer would mean "every
 future dsh", which is the silent breakage this range exists to prevent. The
-ceiling `<0.3.0-0` excludes the next major together with its prereleases;
+ceiling `<0.3.0-0` bounds the 0.2 range. Only `0.3.0-rc.3` is added separately.
 `^0.x` and `~0.x` cannot express this, because semver gives them an implicit
 next-minor `-0` bound. `check:host` asks the host's own evaluator to refuse
 `^0.1.0`, the next major's prerelease `0.3.0-rc.1`, and `0.1.5-rc.2` below the

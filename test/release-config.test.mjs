@@ -109,19 +109,14 @@ test('runtime requirements allow later upgrades instead of exact-version allowli
   assert.equal(manifest.engines.node, '>=22.19.0');
   assert.ok(semver.satisfies('26.0.0', manifest.engines.node));
   assert.ok(!semver.satisfies('22.18.0', manifest.engines.node));
-  // The host range is a range, never the `a || b || c` allowlist upstream used:
-  // every new host patch release would otherwise need a republish. It is still
-  // bounded above, because dsh 0.2 enforces this range and an open ceiling
-  // means "every future dsh" -- see test/host-peer-range.test.mjs and
-  // docs/host-compatibility.md for why that bound has to be there.
+  // Keep patch upgrades open on 0.2 and limit 0.3 to the verified build.
   const hostRange = manifest.dsh.compatibility.dsh;
-  assert.doesNotMatch(hostRange, /\|\|/);
-  assert.match(hostRange, /^>=/);
-  for (const version of ['0.2.0-rc.2', '0.2.1-rc.2', '0.2.3-alpha.4', '0.2.9']) {
+  assert.deepEqual(hostRange.split(' || '), ['>=0.2.0-rc.2 <0.3.0-0', '0.3.0-rc.3']);
+  for (const version of ['0.2.0-rc.2', '0.2.1-rc.2', '0.2.3-alpha.4', '0.3.0-rc.3', '0.2.9']) {
     assert.ok(semver.satisfies(version, hostRange, { includePrerelease: true }), version);
   }
   // 2.11.0 raised the floor to the 0.2 line; 0.1 hosts are no longer shipped.
-  for (const version of ['0.1.6', '0.1.5-rc.2', '0.3.0-rc.1']) {
+  for (const version of ['0.1.6', '0.1.5-rc.2', '0.3.0-rc.1', '0.3.0-rc.4']) {
     assert.ok(!semver.satisfies(version, hostRange, { includePrerelease: true }), version);
   }
   assert.deepEqual(manifest.dsh.compatibility.profiles, ['web', 'desktop']);

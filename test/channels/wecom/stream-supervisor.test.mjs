@@ -216,17 +216,22 @@ test('stop during an in-flight rotation leaves no unfinished continuation card',
   assert.equal(supervisor.isAlive(), false);
 });
 
-test('finalization is terminal: background supervision stops once the final finish is sent', async () => {
+test('finalization is terminal: background supervision stops once the final finish is sent', async (t) => {
+  // Keep the pre-finish probe inside the first card even on a busy Windows runner.
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'] });
   const client = createMockClient();
   const supervisor = createWecomStreamSupervisor(
     baseOptions(client, { rotateAfterMs: 40, silentProbeMs: 20, tickMs: 10 }),
   );
   supervisor.start('stream-1');
-  await sleep(30); // probes may already fire before finalization
+  t.mock.timers.tick(20);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(client.calls.some((call) => !call.finish), 'the supervisor probed the original card');
   await supervisor.finishStream('done');
   assert.equal(supervisor.isDelivering(), true);
   const callsAtFinal = client.calls.length;
-  await sleep(200); // many ticks would fire here without the terminal state
+  t.mock.timers.tick(200); // many ticks would fire here without the terminal state
+  await new Promise((resolve) => setImmediate(resolve));
   try {
     assert.equal(client.calls.length, callsAtFinal, 'no probe or rotation after finalization');
     const final = client.calls.filter((call) => call.op === 'replyStream' && call.finish);

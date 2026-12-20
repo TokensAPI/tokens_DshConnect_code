@@ -6,6 +6,11 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-20
+
+- 连接中心支持 TokensCowork 0.8.6 使用的 DSH `0.3.0-rc.3`，保留对原有 0.2 系列宿主的支持。
+  Allow the connection center to load on DSH `0.3.0-rc.3` in TokensCowork 0.8.6 while retaining the existing 0.2 range.
+
 ## [2.11.0] - 2026-12-15
 
 ### Added / 新增

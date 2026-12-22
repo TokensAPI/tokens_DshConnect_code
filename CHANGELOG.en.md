@@ -5,6 +5,7 @@ This file starts at 2.10.3; earlier versions are listed, in Chinese and English,
 ## [2.11.1] - 2026-12-20
 
 - Allow the connection center to load on DSH `0.3.0-rc.3` in TokensCowork 0.8.6 while retaining the existing 0.2 range.
+- Proactive delivery over HTTP works again on TokensCowork 0.8.x: the documented public route now declares anonymous admission, which DSH 0.2.3 and later require.
 
 ## [2.11.0] - 2026-12-15
 

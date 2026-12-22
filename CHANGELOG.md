@@ -10,6 +10,8 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 - 连接中心支持 TokensCowork 0.8.6 使用的 DSH `0.3.0-rc.3`，保留对原有 0.2 系列宿主的支持。
   Allow the connection center to load on DSH `0.3.0-rc.3` in TokensCowork 0.8.6 while retaining the existing 0.2 range.
+- 主动投递 HTTP 接口在 TokensCowork 0.8.x 上恢复可用：DSH 0.2.3 起未声明鉴权的路由默认要求认证，现将文档中的公开接口显式声明为匿名访问。
+  Proactive delivery over HTTP works again on TokensCowork 0.8.x: the documented public route now declares anonymous admission, which DSH 0.2.3 and later require.
 
 ## [2.11.0] - 2026-12-15
 

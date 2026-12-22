@@ -124,6 +124,10 @@ export function installDeliveryHttp(ctx, service) {
     kind: 'exact',
     path: DELIVERY_HTTP_PATH,
     handler: createDeliveryHttpHandler(service),
+    // DSH 0.2.3 and later require authentication on routes that declare none.
+    // Local scripts call this endpoint without a session credential, so keep it
+    // public as documented. Older hosts ignore the field.
+    auth: 'anonymous',
   };
   return ctx.effect(
     () => ctx.webServer.register(route),

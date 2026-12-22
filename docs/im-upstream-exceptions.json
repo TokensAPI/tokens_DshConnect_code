@@ -65,6 +65,10 @@
       "reason": "Shared Feishu application service and reusable application provisioning.",
       "sha256": "d5d55323c8c9b3a7d76f522f9317ac22b6d059e6c2acc839a306dd8115e2ccc1"
     },
+    "plugin-src/host/delivery-http.mjs": {
+      "reason": "Declare the documented public delivery route anonymous so DSH 0.2.3+ hosts (TokensCowork 0.8.x) admit local scripts; mirrors upstream PR #743.",
+      "sha256": "ed80fe74f12d4f0160cc8d645d12d0945af7425e3a4372f75744d59c4cc36204"
+    },
     "plugin-src/host/harness-peer.mjs": {
       "reason": "Share the upstream Host peer while retaining older Host connection.operator and context service lookup compatibility.",
       "sha256": "5bc0b8826588ba090cfe91c8ffc4297d2b1892475e226f4a1233b3ac0b87818d"
@@ -161,6 +165,10 @@
       "reason": "New Telegram bots default to off; explicit toggle choices continue to round-trip through configuration and status.",
       "sha256": "5b5599500baf60cdda4e740fcc3aa6228a7f8f48542d0864d2473233cbcf9b8a"
     },
+    "test/channels/wecom/stream-supervisor.test.mjs": {
+      "reason": "Drive the finalization probe with mocked timers so it stays inside the first card on busy runners.",
+      "sha256": "e92ffe2a84a4816d99e7e709dcd692c47501e2df99ec87613d2066ae7bbdf0ef"
+    },
     "test/client-delivery-settings.test.mjs": {
       "reason": "Test embedded upstream settings separately; retain Feishu shared-app and manual QQ UI expectations.",
       "sha256": "4a77c852aff9eeb7385ad037036ca8908d34a8f75fc3ea92317f71711f3ccd13"
@@ -185,6 +193,10 @@
       "reason": "Test embedded upstream settings separately; retain Feishu shared-app and manual QQ UI expectations.",
       "sha256": "d4e73b53b01786dddbc08ae8b8af6dd7e60f1d0afb03a80c536f91b8093d6614"
     },
+    "test/delivery-http.test.mjs": {
+      "reason": "Assert the delivery route declares anonymous admission (upstream PR #743).",
+      "sha256": "e98f3799d2afa69467d1163d6470c7931eac9ece8f260e51ed7e921bc5f61e3b"
+    },
     "test/host-harness-connection.test.mjs": {
       "reason": "Test the upstream entrypoint separately; fork integration is covered by fork-host tests.",
       "sha256": "856a29f2f02f22ff4193935049b0d28bfb3021da585f92cbb0dc1553673ffbb6"
@@ -202,8 +214,8 @@
       "sha256": "53e9cba6bdbd15602ae38dbbce94f5e4d152088534cbc4d93f4ee41e2a024c86"
     },
     "test/package-client-inject.test.mjs": {
-      "reason": "The fork keeps its dsh range spanning DSH 0.2.1-rc.2 through 0.2.3-alpha.4 and the web plus desktop profiles.",
-      "sha256": "79ffb906f9a2a752cf4d00df6d2c7c2894a552fa63c40322a111c452769128ed"
+      "reason": "The fork keeps its dsh range spanning DSH 0.2.1-rc.2 through 0.2.3-alpha.4 plus 0.3.0-rc.3 and the web plus desktop profiles.",
+      "sha256": "308f2b5d45836f0f53096af34b19cb5a6f1706999044de569d10bb8faffc38df"
     },
     "test/update-rpc.test.mjs": {
       "reason": "Test the upstream entrypoint separately; fork integration is covered by fork-host tests.",
@@ -214,8 +226,8 @@
       "sha256": "61ba675ff700e531fac162467eba71a027e32ec311dd20b4b1121d0c0faf011e"
     },
     "test/update-service.test.mjs": {
-      "reason": "Exercise authenticated private metadata at check and install revalidation, reject changed releases/public origins, and retain lock/recovery coverage.",
-      "sha256": "c6018368620e26de0bfce56f467cfdb1c8ef278dbdaebc3c4695f2f837821afc"
+      "reason": "Exercise authenticated private metadata at check and install revalidation, reject changed releases/public origins, and retain lock/recovery coverage with exact platform journal retry counts.",
+      "sha256": "862632106c25f6736c0727f608192c9fd11181e9ef1dc0e5f5b8158324b5d1a8"
     },
     "test/update-ui.test.mjs": {
       "reason": "Assert fork package/private registry manual commands, safe profiles and version selection, plus the latest fallback notice.",
